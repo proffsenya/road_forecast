@@ -1,0 +1,122 @@
+import json
+from datetime import date, timedelta
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from .domain import Event, Segment, Snapshot, Weather, WeatherRun, at_hour
+from .models import period
+from .preparation import days_between, prepare_history
+
+FIRST_DAY = date(2026, 5, 1)
+RELEASE_DAY = date(2026, 12, 7)
+CELLS = ("west", "center", "east")
+# Display coordinates for the bundled schematic. WGS84 coordinates are approximate.
+BOUNDS = (37.503, 55.710, 37.678, 55.775)
+VIEW = (940, 560)
+
+
+def to_coordinates(points):
+    west, south, east, north = BOUNDS
+    width, height = VIEW
+    return tuple((west + x / width * (east - west), north - y / height * (north - south)) for x, y in points)
+
+
+def demo_segments():
+    params = json.loads((Path(__file__).parent / "assets" / "segments.json").read_text())
+    return tuple(Segment(*row[:-1], to_coordinates(row[-1])) for row in params)
+
+
+@lru_cache(maxsize=4_096)
+def atmospheric_day(day, cell):
+    seed = day.toordinal() * 3 + CELLS.index(cell)
+    rng = np.random.default_rng(seed)
+    temperature = 8 + 13 * np.cos((day.timetuple().tm_yday - 202) * 2 * np.pi / 365) + rng.normal(0, 2.2)
+    wet = rng.random() < 0.45
+    fog = not wet and rng.random() < 0.21
+    first = int(rng.integers(0, 16))
+    last = first + int(rng.integers(5, 23))
+    values = []
+    for hour in range(24):
+        temp = float(temperature + 2.8 * np.cos((hour - 15) * 2 * np.pi / 24))
+        condition = "clear"
+        rain = 0.0
+        if wet and first <= hour < last:
+            condition = "snow" if temp < 1 else "rain"
+            rain = float(rng.uniform(0.2, 1.5))
+        elif fog and hour < 8:
+            condition = "fog"
+        values.append(Weather(condition, temp, rain))
+    return tuple(values)
+
+
+def forecast_day(day, cell, lead):
+    rng = np.random.default_rng(day.toordinal() * 141 + CELLS.index(cell) * 11 + lead)
+    hours = []
+    for source in atmospheric_day(day, cell):
+        condition = source.condition
+        if rng.random() < 0.035 * lead:
+            condition = "clear" if condition != "clear" else rng.choice(["snow", "rain", "fog"]).item()
+        temp = source.temperature + float(rng.normal(0, lead / 5))
+        rain = source.precipitation if condition in {"rain", "snow"} else 0.0
+        hours.append(Weather(condition, temp, rain))
+    return tuple(hours)
+
+
+def weather_archive():
+    for issue in days_between(FIRST_DAY - timedelta(days=7), RELEASE_DAY):
+        rows = {}
+        for lead in range(1, 8):
+            day = issue + timedelta(days=lead)
+            for cell in CELLS:
+                for hour, weather in enumerate(forecast_day(day, cell, lead)):
+                    if issue == RELEASE_DAY and (
+                        (cell == "east" and lead == 1 and hour >= 21)
+                        or (cell == "east" and lead == 3 and hour >= 14)
+                    ):
+                        continue
+                    rows[cell, at_hour(day, hour)] = weather
+        yield WeatherRun(f"WX-{issue:%Y%m%d}-00", at_hour(issue, 2), rows)
+
+
+def history_inputs(segments):
+    rng = np.random.default_rng(7031)
+    rates = {"arterial": 0.0060, "collector": 0.0021, "local": 0.0010}
+    weather_effect = {"clear": 1, "rain": 1.59, "fog": 1.94, "snow": 2.31}
+    time_effect = {"day": 1, "evening": 1.35, "night": 0.54}
+    locations = {segment.id: segment.coordinates[1] for segment in segments}
+    events, coverage = [], {}
+    for day in days_between(FIRST_DAY, RELEASE_DAY - timedelta(days=2)):
+        for segment in segments:
+            publication = at_hour(day + timedelta(days=2), 4)
+            coverage[segment.id, day] = publication
+            for hour, weather in enumerate(atmospheric_day(day, segment.weather_cell)):
+                mean = rates[segment.road_class] * segment.length_km * weather_effect[weather.condition]
+                mean *= time_effect[period(hour)]
+                for _ in range(rng.poisson(mean)):
+                    events.append(Event(
+                        f"A-{len(events) + 1}", at_hour(day, hour) + timedelta(minutes=17),
+                        publication, locations[segment.id], True,
+                    ))
+    return events, coverage
+
+
+def demo_snapshots():
+    segments = demo_segments()
+    events, coverage = history_inputs(segments)
+    archive = tuple(weather_archive())
+    for day in days_between(RELEASE_DAY - timedelta(days=2), RELEASE_DAY):
+        cutoff = day - timedelta(days=2)
+        issued_at = at_hour(day, 6)
+        training_weather = {
+            (cell, stamp): item for run in archive if run.available_at <= issued_at
+            for (cell, stamp), item in run.hours.items()
+            if stamp.date() == run.available_at.date() + timedelta(days=1)
+        }
+        history = prepare_history(segments, events, coverage, training_weather, cutoff, issued_at)
+        yield Snapshot(
+            "moscow-demo-1", "msk-demo-2026.12", issued_at, 1, FIRST_DAY, cutoff, history,
+            segments, tuple(run for run in archive if run.available_at <= issued_at),
+            "demo", "Москва",
+        )
