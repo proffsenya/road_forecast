@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fa">
+  <title>Прогноз аварийности · ИГИС БДД</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#map" aria-label="ИГИС БДД, карта прогноза">
+        <span class="brand-mark" data-icon="brand"></span>
+        <span><b>ИГИС БДД</b><small>Дорожная безопасность</small></span>
+      </a>
+      <nav class="navigation" aria-label="Разделы">
+        <a href="#map" data-page="map"><span data-icon="map"></span>Карта прогноза</a>
+        <a href="#models" data-page="models"><span data-icon="chart"></span>Сравнение моделей</a>
+        <a href="#releases" data-page="releases"><span data-icon="stack"></span>Выпуски</a>
+      </nav>
+      <span class="mode" id="mode" hidden><span class="mode-dot"></span><span id="mode-text"></span></span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div id="loading" class="notice" role="status">Загрузка прогноза…</div>
+    <div id="error" class="notice error" hidden role="alert"><span id="error-text"></span><button class="button" id="retry">Повторить</button></div>
+
+    <section id="page-map" hidden>
+      <div class="heading">
+        <div>
+          <p class="context"><span data-icon="pin"></span><span id="place">Москва</span><span class="slash">/</span> Модуль № 3</p>
+          <h1>Прогноз аварийности</h1>
+          <p class="intro">Ожидаемое число ДТП с пострадавшими по дорожным участкам.</p>
+        </div>
+        <div class="heading-actions">
+          <label class="select-shell release-select"><span data-icon="calendar"></span><span class="sr-only">Выпуск прогноза</span><select id="release-select"></select><span data-icon="chevron-down"></span></label>
+          <details id="export-menu" class="export-menu">
+            <summary class="button button-primary"><span data-icon="download"></span>Экспорт<span data-icon="chevron-down"></span></summary>
+            <div class="menu">
+              <a id="export-csv" href="#">Выгрузить CSV</a>
+              <a id="export-geojson" href="#">Выгрузить GeoJSON</a>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="toolbar card">
+        <div class="date-group">
+          <span class="toolbar-label">Дата прогноза</span>
+          <div id="dates" class="date-controls" role="group" aria-label="Целевые сутки"></div>
+        </div>
+        <div class="model-group">
+          <span class="toolbar-label">Модель</span>
+          <label class="select-shell"><span data-icon="layers"></span><span class="sr-only">Модель прогноза</span><select id="model">
+            <option value="m2">M2 · Пуассоновская</option>
+            <option value="m1">M1 · Фиксированные поправки</option>
+          </select><span data-icon="chevron-down"></span></label>
+        </div>
+      </div>
+
+      <div id="metrics" class="metrics" aria-label="Сводка за выбранные сутки"></div>
+
+      <div class="map-grid">
+        <section class="card map-card" aria-labelledby="map-heading">
+          <div class="card-heading">
+            <div><h2 id="map-heading">Дорожная сеть</h2><p id="map-subtitle"></p></div>
+            <button class="button button-quiet" id="map-reset" title="Вернуть исходный вид"><span data-icon="locate"></span><span>Исходный вид</span></button>
+          </div>
+          <div id="map-wrap" class="map-wrap">
+            <canvas id="map" aria-label="Схема дорожных участков. Для выбора с клавиатуры используйте список участков рядом."></canvas>
+            <div class="map-controls" role="group" aria-label="Масштаб карты">
+              <button aria-label="Приблизить" title="Приблизить" id="map-zoom-in"><span data-icon="plus"></span></button>
+              <button aria-label="Отдалить" title="Отдалить" id="map-zoom-out"><span data-icon="minus"></span></button>
+            </div>
+            <div class="map-legend">
+              <span><i class="legend-stroke high"></i>≥ 0,20</span>
+              <span><i class="legend-stroke medium"></i>0,08–0,19</span>
+              <span><i class="legend-stroke low"></i>&lt; 0,08</span>
+              <span><i class="legend-stroke unavailable"></i>Нет оценки</span>
+            </div>
+            <span class="map-source" id="map-source">Схема · масштаб условный</span>
+          </div>
+        </section>
+
+        <aside class="card ranking-card" aria-labelledby="ranking-heading">
+          <div class="card-heading ranking-header">
+            <div><h2 id="ranking-heading">Участки</h2><p id="ranking-subtitle">По ожидаемому числу ДТП</p></div>
+            <span class="count" id="segment-count"></span>
+          </div>
+          <div class="ranking-controls" role="group" aria-label="Фильтр участков">
+            <button data-filter="all" aria-pressed="true">Все</button>
+            <button data-filter="high" aria-pressed="false">Приоритетные</button>
+            <button data-filter="issues" aria-pressed="false">С замечаниями</button>
+          </div>
+          <div id="ranking" class="ranking-list"></div>
+          <div class="ranking-footer"><span data-icon="info"></span>Значения в ДТП на участок за сутки</div>
+        </aside>
+      </div>
+
+      <section class="card segment-card" id="segment-card" aria-label="Детали выбранного участка"></section>
+      <footer id="map-footer" class="footer"></footer>
+    </section>
+
+    <section id="page-models" hidden>
+      <div class="heading">
+        <div><p class="context"><span data-icon="chart"></span> Проверка прогноза</p><h1>Сравнение моделей</h1><p class="intro">Ошибки двух моделей на одних и тех же отложенных датах.</p></div>
+        <a class="button" href="#map"><span data-icon="map"></span>К карте</a>
+      </div>
+      <div id="evaluation"></div>
+    </section>
+
+    <section id="page-releases" hidden>
+      <div class="heading">
+        <div><p class="context"><span data-icon="stack"></span> Срезы данных</p><h1>Выпуски прогноза</h1><p class="intro">Даты расчёта, версии сети и источники каждого выпуска.</p></div>
+      </div>
+      <div id="release-list"></div>
+    </section>
+  </main>
+</body>
+</html>
