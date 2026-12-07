@@ -4,6 +4,7 @@ import type { Point } from "../types";
 export const demoBounds = [37.503, 55.710, 37.678, 55.775];
 export const demoView: Point = [940, 560];
 export const basePadding = 145;
+export const landColor = "#efeee3";
 
 const river: Point[] = [
   [-42,158], [12,159], [61,198], [92,256], [122,276], [162,273], [190,243],
@@ -71,54 +72,37 @@ function stroke(ctx: CanvasRenderingContext2D, points: Point[], width: number, c
   ctx.stroke();
 }
 
-function random(seed: number) {
-  let state = seed;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-}
-
-type Neighborhood = [number, number, number, number, number];
-
-const neighborhoods: Neighborhood[] = [
-  [87,145,480,270,-0.27], [274,157,207,225,0.32], [441,115,211,206,0.53],
-  [647,114,316,248,-0.34], [878,158,267,248,0.23], [117,394,356,265,-0.15],
-  [364,388,229,198,-0.55], [581,359,214,167,0.55], [741,409,232,160,0.24],
-  [913,390,242,240,0.3], [148,524,359,229,-0.36], [534,532,221,153,-0.27],
-  [688,536,202,155,0.28], [127,-41,350,176,0.22], [476,-50,470,186,-0.25],
-  [795,-55,402,185,0.14], [166,631,424,180,0.27], [507,658,338,181,-0.2],
-  [826,619,346,218,-0.35],
+const connectingStreets: Point[][] = [
+  [[-16,28],[105,47],[204,18],[295,33],[355,29],[451,21],[529,55],[623,62],[719,49],[784,55],[958,69]],
+  [[-16,126],[61,124],[152,122],[228,145],[297,156],[384,155],[459,142]],
+  [[-13,303],[72,305],[131,286],[160,251],[176,202],[214,184],[286,176],[350,182],[415,197]],
+  [[59,198],[121,200],[158,184],[223,178],[286,188],[339,205],[366,241]],
+  [[267,-7],[248,52],[263,80],[311,74],[368,68],[398,54]],
+  [[361,-6],[371,31],[357,64],[358,88],[384,120],[418,145],[438,173]],
+  [[466,13],[467,51],[449,82],[473,111],[512,131],[548,143]],
+  [[537,13],[567,29],[578,68],[575,94],[602,125],[615,161],[655,185],[673,217],[678,244]],
+  [[489,124],[519,159],[548,169],[579,178],[616,199],[647,221],[654,247],[647,280]],
+  [[464,158],[470,189],[468,221],[451,247],[452,287],[466,320],[494,344]],
+  [[416,235],[473,242],[510,241],[539,229],[566,230],[592,238],[623,243],[652,253]],
+  [[418,277],[455,304],[490,303],[525,302],[546,315],[568,321]],
+  [[708,-15],[714,31],[712,57],[734,81],[763,122],[784,161],[792,185],[774,227]],
+  [[803,4],[802,49],[790,108],[766,139],[746,179],[721,242],[720,274],[745,296],[777,312]],
+  [[657,86],[695,108],[727,114],[769,128],[812,131],[859,157],[936,164]],
+  [[805,173],[868,181],[906,192],[961,190]],
+  [[817,251],[856,255],[898,265],[951,272]],
+  [[868,327],[890,349],[909,363],[935,361],[959,348]],
+  [[828,373],[859,378],[884,403],[882,438],[863,458],[829,467]],
+  [[680,358],[685,383],[701,399],[726,412],[747,429],[765,467]],
+  [[592,386],[599,412],[622,428],[666,438],[699,449],[738,452],[776,443],[820,454]],
+  [[634,469],[653,494],[672,528],[707,550],[761,561],[844,547],[886,528],[909,491]],
+  [[545,494],[580,511],[606,530],[635,536],[686,542],[727,528],[766,529]],
+  [[457,533],[489,545],[536,536],[565,543],[592,565],[604,602]],
+  [[192,401],[203,438],[218,476],[254,503],[283,519],[310,541]],
+  [[157,316],[174,347],[189,367],[231,372],[286,361],[323,355],[368,354],[421,333]],
+  [[15,391],[83,376],[148,380],[189,367],[204,309]],
+  [[13,462],[66,423],[118,418],[168,406],[205,426],[225,442]],
+  [[19,539],[84,519],[128,496],[167,464],[191,447]],
 ];
-
-function streets(ctx: CanvasRenderingContext2D, [x, y, width, height, angle]: Neighborhood, seed: number) {
-  const rng = random(seed);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  const columns = Math.floor(width / 25);
-  const rows = Math.floor(height / 21);
-  for (let col = 0; col < columns; col += 1) {
-    for (let row = 0; row < rows; row += 1) {
-      const blockX = col * 25 - width / 2;
-      const blockY = row * 21 - height / 2;
-      if ((blockX / (width * 0.58)) ** 2 + (blockY / (height * 0.59)) ** 2 > 1 || rng() < .08) continue;
-      ctx.fillStyle = rng() < .36 ? "#e3e8e7" : "#e3e8ea";
-      ctx.fillRect(blockX + 2, blockY + 2, 22, 18);
-      ctx.fillStyle = "#dbe1e3";
-      if (rng() > .24) ctx.fillRect(blockX + 5, blockY + 5, 6 + rng() * 8, 4 + rng() * 3);
-      if (rng() > .42) ctx.fillRect(blockX + 9, blockY + 12, 7 + rng() * 5, 4 + rng() * 2);
-      ctx.strokeStyle = "#f8f9f8";
-      ctx.lineWidth = rng() > .8 ? 2.2 : 1.3;
-      ctx.beginPath();
-      ctx.moveTo(blockX, blockY + 21);
-      ctx.lineTo(blockX, blockY);
-      ctx.lineTo(blockX + 25, blockY);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
 
 export function makeBasemap() {
   const canvas = document.createElement("canvas");
@@ -127,34 +111,43 @@ export function makeBasemap() {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Отрисовка карты недоступна.");
   ctx.scale(2, 2);
-  ctx.fillStyle = "#e8ecec";
+  ctx.fillStyle = landColor;
   ctx.fillRect(0, 0, demoView[0], demoView[1] + 2 * basePadding);
   ctx.translate(0, basePadding);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  neighborhoods.forEach((area, index) => streets(ctx, area, 193 + index));
+  for (const street of connectingStreets) stroke(ctx, street, 1.4, "#d0d2c3");
   for (const park of parks) {
     curved(ctx, [...park, park[0]]);
-    ctx.fillStyle = "#dce8dc";
-    ctx.strokeStyle = "#cfded2";
+    ctx.fillStyle = "#dce2cd";
+    ctx.strokeStyle = "#c9d3be";
     ctx.lineWidth = 1;
     ctx.fill();
     ctx.stroke();
   }
-  stroke(ctx, river, 33, "#b1cbd5");
-  stroke(ctx, river, 30, "#c1d8e1");
-  stroke(ctx, canal, 14, "#b1cbd5");
-  stroke(ctx, canal, 11, "#c1d8e1");
-  for (const road of mainRoads) stroke(ctx, road, 5.4, "#d6dde0");
-  for (const road of mainRoads) stroke(ctx, road, 3.5, "#fdfdfb");
+  stroke(ctx, river, 34, "#a6bdc1");
+  stroke(ctx, river, 32, "#bcd3d8");
+  stroke(ctx, canal, 14, "#a6bdc1");
+  stroke(ctx, canal, 12, "#bcd3d8");
+  for (const road of mainRoads) stroke(ctx, road, 4.8, "#c3c8bb");
+  for (const road of mainRoads) stroke(ctx, road, 2.9, "#fdfbf2");
+  return canvas;
+}
+
+export function drawCaptions(ctx: CanvasRenderingContext2D, left: number, top: number, scale: number, width: number) {
+  ctx.save();
   for (const [x, y, label, kind] of captions) {
     ctx.textAlign = "center";
-    ctx.font = kind ? "italic 10px sans-serif" : "600 11px sans-serif";
-    ctx.strokeStyle = "#f6f8f5";
-    ctx.lineWidth = 2.8;
-    if (kind !== "water") ctx.strokeText(label, x, y);
-    ctx.fillStyle = kind === "park" ? "#4a6c57" : kind === "water" ? "#4b7587" : "#5a6972";
-    ctx.fillText(label, x, y);
+    if (width < 480 && kind === "park") continue;
+    const size = Math.min(13, Math.max(10, 13 * scale));
+    const px = left + x * scale;
+    const py = top + y * scale;
+    ctx.font = `${kind ? "italic" : "600"} ${size}px "PT Sans", sans-serif`;
+    ctx.strokeStyle = landColor;
+    ctx.lineWidth = 2.3;
+    if (kind !== "water") ctx.strokeText(label, px, py);
+    ctx.fillStyle = kind === "park" ? "#4f6550" : kind === "water" ? "#365b68" : "#56656a";
+    ctx.fillText(label, px, py);
   }
-  return canvas;
+  ctx.restore();
 }

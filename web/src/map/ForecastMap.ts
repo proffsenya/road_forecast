@@ -1,4 +1,4 @@
-import { basePadding, demoBounds, demoView, makeBasemap } from "./basemap";
+import { basePadding, demoBounds, demoView, drawCaptions, landColor, makeBasemap } from "./basemap";
 import { band, routeColors, score } from "../format";
 
 import type { ForecastFeature, Point } from "../types";
@@ -197,13 +197,14 @@ export class ForecastMap {
     const scale = Math.min(width / 920, height / 431) * this.zoom;
     const left = (width - demoView[0] * scale) / 2 + this.offset[0];
     const top = (height - demoView[1] * scale) / 2 + this.offset[1];
-    ctx.fillStyle = "#e8ecee";
+    ctx.fillStyle = landColor;
     ctx.fillRect(0, 0, width, height);
     if (this.demo) {
       this.background ??= makeBasemap();
       ctx.drawImage(this.background, left, top - basePadding * scale, demoView[0] * scale, (demoView[1] + 2 * basePadding) * scale);
+      drawCaptions(ctx, left, top, scale, width);
     } else {
-      ctx.strokeStyle = "#dce4e7";
+      ctx.strokeStyle = "#dedfd2";
       for (let x = 0; x < width; x += 28) {
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
       }
@@ -233,10 +234,15 @@ export class ForecastMap {
     route.points.forEach(([x, y], index) => index === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = selected ? 10 : 6.5;
-    ctx.strokeStyle = "#ffffffed";
+    ctx.lineWidth = selected ? 8.5 : 5.4;
+    ctx.strokeStyle = selected ? "#22333e" : "#fffdf6";
     ctx.stroke();
-    ctx.lineWidth = selected ? 6 : 3.7;
+    if (selected) {
+      ctx.lineWidth = 6.2;
+      ctx.strokeStyle = "#fffdf6";
+      ctx.stroke();
+    }
+    ctx.lineWidth = selected ? 4.1 : 3.1;
     ctx.strokeStyle = routeColors[category];
     ctx.setLineDash(value === null ? [5, 4] : []);
     ctx.stroke();
@@ -248,7 +254,7 @@ export class ForecastMap {
     const props = route.feature.properties;
     const [x, y] = route.points[Math.floor(route.points.length / 2)];
     if (x < 0 || x > this.width || y < 12 || y > this.height - 18) return;
-    ctx.font = "600 11px -apple-system, sans-serif";
+    ctx.font = '700 11px "PT Mono", monospace';
     const text = `${props.segment_id}  ·  ${score(props.expected_crashes)}`;
     const width = ctx.measureText(text).width + 16;
     const left = Math.max(5, Math.min(this.width - width - 5, x - width / 2));
@@ -256,15 +262,15 @@ export class ForecastMap {
     ctx.beginPath();
     ctx.moveTo(x, y - 3);
     ctx.lineTo(x, top + 24);
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#22333e";
+    ctx.lineWidth = 1.2;
     ctx.stroke();
-    ctx.beginPath();
-    ctx.roundRect(left, top, width, 24, 5);
-    ctx.fillStyle = "#20343b";
-    ctx.fill();
+    ctx.fillStyle = "#f8edcd";
+    ctx.fillRect(left, top, width, 24);
+    ctx.strokeRect(left, top, width, 24);
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = "#22333e";
     ctx.fillText(text, left + 8, top + 12);
+    ctx.textBaseline = "alphabetic";
   }
 }

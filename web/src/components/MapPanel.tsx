@@ -43,7 +43,8 @@ export function MapPanel({ subtitle, features, network, activeSegment, demo, onS
       </div>
       <div className="map-wrap">
         <canvas ref={canvas} aria-label="Схема дорожных участков. Для выбора с клавиатуры используйте список участков рядом." />
-        <div className="map-controls" role="group" aria-label="Масштаб карты">
+        <span className="map-north" title="Север вверху" aria-hidden="true">С</span>
+        <div className="map-controls" role="group" aria-label="Управление картой">
           <button aria-label="Приблизить" title="Приблизить" disabled={zoomInDisabled} onClick={() => view.current?.changeZoom(1.3)}>
             <Icon name="plus" />
           </button>
