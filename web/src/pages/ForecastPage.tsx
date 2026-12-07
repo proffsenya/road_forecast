@@ -22,6 +22,22 @@ interface ForecastPageProps {
 const emptyFeatures: ForecastFeature[] = [];
 
 export function ForecastPage({ hidden, release, releases, model, onModel, onRelease }: ForecastPageProps) {
+  return (
+    <section hidden={hidden}>
+      <div className="heading">
+        <div>
+          <p className="context"><Icon name="pin" /><span>{release.place}</span><span className="slash">/</span> Модуль № 3</p>
+          <h1>Прогноз аварийности</h1>
+          <p className="intro">Ожидаемое число ДТП с пострадавшими по дорожным участкам.</p>
+        </div>
+        <ReleaseActions releases={releases} release={release} model={model} onRelease={onRelease} />
+      </div>
+      <ForecastView key={release.id} release={release} model={model} onModel={onModel} />
+    </section>
+  );
+}
+
+function ForecastView({ release, model, onModel }: Pick<ForecastPageProps, "release" | "model" | "onModel">) {
   const [date, setDate] = useState(release.target_dates[0]);
   const [filter, setFilter] = useState<SegmentFilter>("all");
   const [selected, setSelected] = useState<string | null>(null);
@@ -37,15 +53,7 @@ export function ForecastPage({ hidden, release, releases, model, onModel, onRele
   const history = features.flatMap(({ properties }) => properties.segment_id === active ? [properties] : []);
 
   return (
-    <section hidden={hidden}>
-      <div className="heading">
-        <div>
-          <p className="context"><Icon name="pin" /><span>{release.place}</span><span className="slash">/</span> Модуль № 3</p>
-          <h1>Прогноз аварийности</h1>
-          <p className="intro">Ожидаемое число ДТП с пострадавшими по дорожным участкам.</p>
-        </div>
-        <ReleaseActions releases={releases} release={release} model={model} onRelease={onRelease} />
-      </div>
+    <>
       <ForecastControls dates={release.target_dates} date={date} model={model} onDate={setDate} onModel={onModel} />
 
       {request.status === "loading" && <RequestNotice />}
@@ -67,6 +75,6 @@ export function ForecastPage({ hidden, release, releases, model, onModel, onRele
           <span>Метеовыпуск · {release.weather_run || "отсутствует"}</span>
         </footer>
       </div>
-    </section>
+    </>
   );
 }

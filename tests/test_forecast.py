@@ -39,9 +39,9 @@ class ForecastTests(unittest.TestCase):
         cls.day = date.fromisoformat(cls.release["target_dates"][0])
         cls.issue = at_hour(cls.day - timedelta(days=1), 6)
 
-    def request(self, path):
+    def request(self, path, **handler_options):
         connection = BufferedConnection(path)
-        handler = create_handler(self.data)
+        handler = create_handler(self.data, **handler_options)
         handler.log_message = lambda *_args: None
         handler(connection, ("127.0.0.1", 0), None)
         head, body = connection.response.getvalue().split(b"\r\n\r\n", 1)
@@ -83,7 +83,24 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual([row["segment_id"] for row in entries], [item["properties"]["segment_id"] for item in records])
         self.assertEqual(self.request("/api/forecast?model=unknown")[0], HTTPStatus.BAD_REQUEST)
         self.assertEqual(self.request("/api/forecast?release=missing")[0], HTTPStatus.NOT_FOUND)
-        self.assertEqual(self.request("/")[0], HTTPStatus.OK)
+    def test_static_frontend_routes_and_api_without_build(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            status, _, _ = self.request("/", web_root=root)
+            self.assertEqual(status, HTTPStatus.SERVICE_UNAVAILABLE)
+            self.assertEqual(self.request("/api/health", web_root=root)[0], HTTPStatus.OK)
+            (root / "index.html").write_text('<div id="root"></div>', encoding="utf-8")
+            (root / "assets").mkdir()
+            (root / "assets" / "test.js").write_text('const ready = true;', encoding="utf-8")
+            status, headers, body = self.request("/", web_root=root)
+            self.assertEqual(status, HTTPStatus.OK)
+            self.assertIn("text/html", headers)
+            self.assertIn(b'id="root"', body)
+            status, headers, _ = self.request("/assets/test.js", web_root=root)
+            self.assertEqual(status, HTTPStatus.OK)
+            self.assertIn("javascript", headers)
+            self.assertEqual(self.request("/src/main.tsx", web_root=root)[0], HTTPStatus.NOT_FOUND)
+
 
     def test_weather_cutoff_and_statuses(self):
         clear = Weather("clear", -2, 0)

@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 from .models import MODEL_NAMES, train
 from .service import evaluate, make_release
 
-WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
+WEB_ROOT = Path(__file__).resolve().parent.parent / "web" / "dist"
 
 
 class ForecastData:
@@ -71,7 +71,7 @@ def to_csv(features):
     return output.getvalue()
 
 
-def create_handler(data):
+def create_handler(data, web_root=WEB_ROOT):
     class Handler(BaseHTTPRequestHandler):
         def send_payload(self, payload, status=HTTPStatus.OK, media="application/json; charset=utf-8", filename=None):
             self.send_response(status)
@@ -96,8 +96,11 @@ def create_handler(data):
                 self.api(address.path, parse_qs(address.query))
                 return
             relative = "index.html" if address.path == "/" else address.path.lstrip("/")
-            target = (WEB_ROOT / relative).resolve()
-            if not target.is_relative_to(WEB_ROOT) or not target.is_file():
+            target = (web_root / relative).resolve()
+            if relative == "index.html" and not target.is_file():
+                self.error(HTTPStatus.SERVICE_UNAVAILABLE, "Соберите интерфейс командой npm --prefix web run build.")
+                return
+            if not target.is_relative_to(web_root) or not target.is_file():
                 self.error(HTTPStatus.NOT_FOUND, "Страница не найдена.")
                 return
             media = mimetypes.guess_type(target)[0] or "application/octet-stream"
