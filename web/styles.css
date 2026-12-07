@@ -68,6 +68,12 @@ h1 { font-size: clamp(30px, 3.5vw, 42px); font-weight: 690; letter-spacing: -.04
 .menu { position: absolute; z-index: 3; right: 0; top: calc(100% + 5px); background: #fff; border: 1px solid var(--border); border-radius: 7px; padding: 4px; min-width: 162px; box-shadow: 0 5px 16px #1e374315; }
 .menu a { display: block; padding: 9px; border-radius: 4px; white-space: nowrap; }
 .menu a:hover { background: var(--mint); }
+.export-options { min-width: 192px; padding: 4px 6px; }
+.export-group { padding: 6px 3px; }
+.export-group + .export-group { border-top: 1px solid var(--border); }
+.export-group-label { display: block; padding: 0 5px 4px; color: var(--muted); font-size: 11px; font-weight: 650; }
+.export-formats { display: flex; gap: 5px; }
+.export-formats a { flex: 1; padding: 6px 7px; border: 1px solid var(--border); text-align: center; font-size: 12px; font-weight: 650; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 11px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 20px; padding: 13px 15px; }
 .toolbar-label { display: block; font-size: 11px; font-weight: 650; color: var(--muted); margin-bottom: 7px; }

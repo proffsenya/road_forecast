@@ -22,6 +22,13 @@ interface ForecastPageProps {
 const emptyFeatures: ForecastFeature[] = [];
 
 export function ForecastPage({ hidden, release, releases, model, onModel, onRelease }: ForecastPageProps) {
+  const [choice, setChoice] = useState<{ releaseId: string; date: string }>();
+  const date = choice?.releaseId === release.id ? choice.date : release.target_dates[0];
+
+  function selectDate(day: string) {
+    setChoice({ releaseId: release.id, date: day });
+  }
+
   return (
     <section hidden={hidden}>
       <div className="heading">
@@ -30,15 +37,22 @@ export function ForecastPage({ hidden, release, releases, model, onModel, onRele
           <h1>Прогноз аварийности</h1>
           <p className="intro">Ожидаемое число ДТП с пострадавшими по дорожным участкам.</p>
         </div>
-        <ReleaseActions releases={releases} release={release} model={model} onRelease={onRelease} />
+        <ReleaseActions
+          releases={releases} release={release} date={date} model={model}
+          onRelease={(id) => { setChoice(undefined); onRelease(id); }}
+        />
       </div>
-      <ForecastView key={release.id} release={release} model={model} onModel={onModel} />
+      <ForecastView
+        key={release.id} release={release} date={date} model={model} onModel={onModel} onDate={selectDate}
+      />
     </section>
   );
 }
 
-function ForecastView({ release, model, onModel }: Pick<ForecastPageProps, "release" | "model" | "onModel">) {
-  const [date, setDate] = useState(release.target_dates[0]);
+function ForecastView({ release, date, model, onModel, onDate }: Pick<ForecastPageProps, "release" | "model" | "onModel"> & {
+  date: string;
+  onDate: (date: string) => void;
+}) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SegmentFilter>("all");
   const [selected, setSelected] = useState<string | null>(null);
@@ -57,13 +71,13 @@ function ForecastView({ release, model, onModel }: Pick<ForecastPageProps, "rele
     const selectedFeature = features.find(({ properties }) => properties.segment_id === active && properties.date === nextDate);
     if (selectedFeature && !filterRoutes([selectedFeature], filter, "").length) setFilter("all");
     setSelected(active);
-    setDate(nextDate);
+    onDate(nextDate);
   }
 
 
   return (
     <>
-      <ForecastControls dates={release.target_dates} date={date} model={model} onDate={setDate} onModel={onModel} />
+      <ForecastControls dates={release.target_dates} date={date} model={model} onDate={onDate} onModel={onModel} />
 
       {request.status === "loading" && <RequestNotice />}
       {request.status === "error" && <RequestNotice message={request.message} onRetry={request.retry} />}

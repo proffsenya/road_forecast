@@ -8,11 +8,12 @@ import { Icon } from "./Icon";
 interface ReleaseActionsProps {
   releases: Release[];
   release: Release;
+  date: string;
   model: Model;
   onRelease: (id: string) => void;
 }
 
-export function ReleaseActions({ releases, release, model, onRelease }: ReleaseActionsProps) {
+export function ReleaseActions({ releases, release, date, model, onRelease }: ReleaseActionsProps) {
   const menu = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
 
@@ -56,15 +57,26 @@ export function ReleaseActions({ releases, release, model, onRelease }: ReleaseA
         <summary className="button button-primary" ref={trigger}>
           <Icon name="download" />Экспорт<Icon name="chevron-down" />
         </summary>
-        <div className="menu">
-          {(["csv", "geojson"] as const).map((format) => (
-            <a
-              key={format}
-              href={apiPath("export", { release: release.id, model, format })}
-              onClick={() => { if (menu.current) menu.current.open = false; }}
-            >
-              Выгрузить {format === "csv" ? "CSV" : "GeoJSON"}
-            </a>
+        <div className="menu export-options">
+          {[
+            { id: "day", label: `За ${shortDate(date)}`, range: { date } as Record<string, string> },
+            { id: "release", label: "За весь выпуск", range: {} },
+          ].map((scope) => (
+            <div className="export-group" key={scope.id} role="group" aria-label={scope.label}>
+              <span className="export-group-label">{scope.label}</span>
+              <div className="export-formats">
+                {(["csv", "geojson"] as const).map((format) => (
+                  <a
+                    key={format}
+                    aria-label={`${format === "csv" ? "CSV" : "GeoJSON"} · ${scope.label}`}
+                    href={apiPath("export", { release: release.id, model, format, ...scope.range })}
+                    onClick={() => { if (menu.current) menu.current.open = false; }}
+                  >
+                    {format === "csv" ? "CSV" : "GeoJSON"}
+                  </a>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </details>

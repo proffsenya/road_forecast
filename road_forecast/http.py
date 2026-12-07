@@ -140,6 +140,10 @@ def create_handler(data, web_root=WEB_ROOT):
 
             format_ = query.get("format", ["geojson"])[0]
             stem = f'forecast-{release.metadata["issued_at"][:10]}-{model}'
+            if release.metadata["revision"] > 1:
+                stem += f'-r{release.metadata["revision"]}'
+            if day:
+                stem += f"-day-{day}"
             if format_ == "geojson":
                 content = json.dumps(collection, ensure_ascii=False, allow_nan=False, indent=2).encode("utf-8")
                 self.send_payload(content, media="application/geo+json", filename=f"{stem}.geojson")
