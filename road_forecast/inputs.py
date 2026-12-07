@@ -24,21 +24,31 @@ def load_segment(item):
     length = item.get("length_km")
     return Segment(
         item["id"], item["name"], item.get("description", ""), item.get("district", ""),
-        item["road_class"], float(length) if length is not None else None,
+        item["road_class"], number_or_invalid(length) if length is not None else None,
         item["weather_cell"], points,
     )
 
 
+def number_or_invalid(value):
+    if type(value) not in (int, float):
+        return float("nan")
+    return float(value)
+
+
 def weather_hours(items):
     result = {}
+    seen = set()
     for item in items:
         stamp = local_timestamp(item["timestamp"])
         if stamp.minute or stamp.second or stamp.microsecond:
             raise ValueError("weather timestamps must start on the hour")
         key = item["cell"], stamp
-        if key in result:
+        if key in seen:
             raise ValueError(f"duplicate weather cell/hour: {key}")
-        result[key] = Weather(item["condition"], float(item["temperature"]), float(item["precipitation"]))
+        seen.add(key)
+        condition, temperature, precipitation = (item.get(field) for field in ("condition", "temperature", "precipitation"))
+        if None not in (condition, temperature, precipitation):
+            result[key] = Weather(condition, number_or_invalid(temperature), number_or_invalid(precipitation))
     return result
 
 

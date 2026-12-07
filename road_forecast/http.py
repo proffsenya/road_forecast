@@ -19,22 +19,21 @@ class ForecastData:
         self.records = {}
         self.segments = {}
         self.evaluations = {}
-        self.snapshots = {}
+        snapshots_by_id = {}
         for snapshot in snapshots:
             if snapshot.release_id in self.releases:
                 raise ValueError(f"duplicate release ID: {snapshot.release_id}")
-            fitted, zero_history = train(snapshot.history)
-            release, records = make_release(snapshot, fitted, zero_history)
+            release, records = make_release(snapshot, train(snapshot.history))
             key = release["id"]
             self.releases[key] = release
             self.records[key] = records
             self.segments[key] = {item.id: item for item in snapshot.segments}
-            self.snapshots[key] = snapshot
+            snapshots_by_id[key] = snapshot
         self.ordered = sorted(
             self.releases, key=lambda key: (self.releases[key]["issued_at"], self.releases[key]["revision"]),
             reverse=True,
         )
-        self.evaluations = {key: evaluate(self.snapshots[key]) for key in self.ordered}
+        self.evaluations = {key: evaluate(snapshots_by_id[key]) for key in self.ordered}
 
     def features(self, key, model, day=None):
         features = []

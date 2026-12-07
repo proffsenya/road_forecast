@@ -35,19 +35,24 @@ def prepare_history(segments, events, coverage, weather, historical_cutoff, rele
     """Construct counts only for hours with confirmed coverage."""
     segment_by_id = {segment.id: segment for segment in segments}
     counts = Counter()
+    count_available_at = {}
     seen = set()
     for event in sorted(events, key=lambda item: (item.available_at, item.id)):
         if (
-            not event.injuries
-            or event.available_at > released_at
+            event.available_at > released_at
             or event.occurred_at.date() > historical_cutoff
             or event.id in seen
         ):
             continue
         seen.add(event.id)
+        if not event.injuries:
+            continue
         segment_id = nearest_segment(event.coordinates, segments)
+        if segment_id is None:
+            continue
         hour = event.occurred_at.replace(minute=0, second=0, microsecond=0)
         counts[segment_id, hour] += 1
+        count_available_at[segment_id, hour] = event.available_at
 
     rows = []
     for (segment_id, day), published_at in sorted(coverage.items()):
@@ -58,7 +63,9 @@ def prepare_history(segments, events, coverage, weather, historical_cutoff, rele
             stamp = at_hour(day, hour)
             item = weather.get((segment.weather_cell, stamp))
             if item is not None and item.valid():
-                rows.append(HistoricalHour(segment, stamp, item, counts[segment_id, stamp]))
+                key = segment_id, stamp
+                available_at = max(published_at, count_available_at.get(key, published_at))
+                rows.append(HistoricalHour(segment, stamp, item, counts[key], available_at))
     return tuple(rows)
 
 

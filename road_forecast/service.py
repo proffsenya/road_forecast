@@ -1,4 +1,6 @@
+from dataclasses import replace
 from datetime import timedelta
+from functools import cache
 from math import isfinite
 
 from .domain import UNIT, at_hour
@@ -41,7 +43,7 @@ def day_weather(run, segment, day, cutoff):
     return "ok", None, conditions, coverage, temperature, precipitation
 
 
-def make_release(snapshot, fitted, zero_history):
+def make_release(snapshot, fitted):
     run = select_run(snapshot.weather_runs, snapshot.released_at)
     release = {
         "id": snapshot.release_id,
@@ -73,7 +75,7 @@ def make_release(snapshot, fitted, zero_history):
                 value = None
                 record_status, record_reason = status, reason
                 if conditions:
-                    value = 0.0 if zero_history else fitted.total(model, segment, conditions)
+                    value = fitted.total(model, segment, conditions)
                     if not isfinite(value) or value < 0:
                         value, record_status, record_reason = None, "invalid", "invalid_forecast"
                 records[model].append({
@@ -97,19 +99,33 @@ def make_release(snapshot, fitted, zero_history):
     return release, records
 
 
+def training_rows(history, training_end, lead, run_at):
+    """Reuse each horizon's historical forecasts as they were available at issuance."""
+    first_issue = at_hour(training_end + timedelta(days=2), 6)
+    for row in history:
+        target = row.timestamp.date()
+        if target > training_end or row.available_at > first_issue:
+            continue
+        issue = at_hour(target - timedelta(days=lead), 6)
+        run = run_at(issue)
+        if run is None or issue - run.available_at > MAX_WEATHER_AGE:
+            continue
+        weather = run.hours.get((row.segment.weather_cell, row.timestamp))
+        if weather is not None and weather.valid():
+            yield replace(row, weather=weather)
+
+
 def evaluate(snapshot):
     """Hold out 21 target dates and embargo seven days plus the registration lag."""
     last_target = snapshot.history_through
     first_target = last_target - timedelta(days=20)
     training_end = first_target - timedelta(days=9)
-    training = [row for row in snapshot.history if row.timestamp.date() <= training_end]
-    if not training:
-        return {"available": False}
-
-    fitted, zero_history = train(training)
+    run_at = cache(lambda cutoff: select_run(snapshot.weather_runs, cutoff))
     actual = full_days(row for row in snapshot.history if first_target <= row.timestamp.date() <= last_target)
     horizons = []
     for lead in (1, 7):
+        training = list(training_rows(snapshot.history, training_end, lead, run_at))
+        fitted = train(training) if training else None
         observed, full_observed = [], []
         predicted = {model: [] for model in MODEL_NAMES}
         full_predicted = {model: [] for model in MODEL_NAMES}
@@ -117,9 +133,9 @@ def evaluate(snapshot):
         for (_, day), rows in actual.items():
             segment = rows[0].segment
             cutoff = at_hour(day - timedelta(days=lead), 6)
-            run = select_run(snapshot.weather_runs, cutoff)
+            run = run_at(cutoff)
             _, _, conditions, coverage, _, _ = day_weather(run, segment, day, cutoff)
-            if not conditions:
+            if fitted is None or not conditions:
                 excluded += 1
                 continue
             events = sum(row.count for row in rows)
@@ -128,7 +144,7 @@ def evaluate(snapshot):
             if coverage == 24:
                 full_observed.append(events)
             for model in MODEL_NAMES:
-                estimate = 0.0 if zero_history else fitted.total(model, segment, conditions)
+                estimate = fitted.total(model, segment, conditions)
                 predicted[model].append(estimate)
                 if coverage == 24:
                     full_predicted[model].append(estimate)
@@ -138,6 +154,7 @@ def evaluate(snapshot):
             "full_weather_size": len(full_observed),
             "excluded": excluded,
             "unknown_hours": unknown_hours,
+            "training_hours": len(training),
             "metrics": {model: metrics(observed, values) for model, values in predicted.items()} if observed else {},
             "full_weather_metrics": {
                 model: metrics(full_observed, values) for model, values in full_predicted.items()

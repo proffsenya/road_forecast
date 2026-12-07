@@ -82,7 +82,7 @@ def weather_archive():
 
 def history_inputs(segments):
     rng = np.random.default_rng(7031)
-    rates = {"arterial": 0.0060, "collector": 0.0021, "local": 0.0010}
+    rates = {"arterial": 0.0060, "collector": 0.0027, "local": 0.0010}
     weather_effect = {"clear": 1, "rain": 1.59, "fog": 1.94, "snow": 2.31}
     time_effect = {"day": 1, "evening": 1.35, "night": 0.54}
     locations = {segment.id: segment.coordinates[1] for segment in segments}

@@ -69,6 +69,7 @@ class HistoricalHour:
     timestamp: datetime
     weather: Weather
     count: int
+    available_at: datetime
 
 
 @dataclass(frozen=True)

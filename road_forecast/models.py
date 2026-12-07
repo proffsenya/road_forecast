@@ -34,9 +34,11 @@ def encode(road_class, hour, weather):
 @dataclass(frozen=True)
 class Models:
     fixed_rates: dict
-    coefficients: np.ndarray
+    coefficients: np.ndarray | None
 
     def total(self, model, segment, conditions):
+        if self.coefficients is None:
+            return 0.0
         if model == "m1":
             exposure = sum(fixed_weight(hour, weather) for hour, weather in enumerate(conditions))
             return self.fixed_rates[segment.road_class] * segment.length_km * exposure
@@ -50,8 +52,7 @@ def train(rows):
 
     counts = np.asarray([row.count for row in rows], dtype=float)
     if counts.sum() == 0:
-        rates = dict.fromkeys(GROUPS, 0.0)
-        return Models(rates, np.array([-np.inf] * 3 + [0.0] * 5)), True
+        return Models(dict.fromkeys(GROUPS, 0.0), None)
 
     exposure = np.asarray([row.segment.length_km for row in rows])
     matrix = np.asarray(
@@ -79,7 +80,7 @@ def train(rows):
     result = minimize(loss, start, jac=True, bounds=[(-30, 1)] * 3 + [(-4, 4)] * 5, method="L-BFGS-B")
     if not result.success:
         raise RuntimeError(f"forecast model failed to converge: {result.message}")
-    return Models({key: float(value) for key, value in fixed_rates.items()}, result.x), False
+    return Models({key: float(value) for key, value in fixed_rates.items()}, result.x)
 
 
 def metrics(observed, predicted):
