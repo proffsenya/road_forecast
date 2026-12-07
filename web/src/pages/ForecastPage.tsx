@@ -39,13 +39,14 @@ export function ForecastPage({ hidden, release, releases, model, onModel, onRele
 
 function ForecastView({ release, model, onModel }: Pick<ForecastPageProps, "release" | "model" | "onModel">) {
   const [date, setDate] = useState(release.target_dates[0]);
+  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SegmentFilter>("all");
   const [selected, setSelected] = useState<string | null>(null);
 
   const request = useApi<Forecast>(apiPath("forecast", { release: release.id, model }));
   const features = request.status === "ready" ? request.data.features : emptyFeatures;
   const current = useMemo(() => features.filter(({ properties }) => properties.date === date), [features, date]);
-  const filtered = useMemo(() => filterRoutes(current, filter), [current, filter]);
+  const filtered = useMemo(() => filterRoutes(current, filter, query), [current, filter, query]);
 
   const active = filtered.some(({ properties }) => properties.segment_id === selected)
     ? selected
@@ -64,9 +65,12 @@ function ForecastView({ release, model, onModel }: Pick<ForecastPageProps, "rele
         <div className="map-grid">
           <MapPanel
             subtitle={`${release.place} · ${shortDate(date)} · ${model.toUpperCase()}`}
-            features={filtered} activeSegment={active} demo={release.mode === "demo"} onSelect={setSelected}
+            features={filtered} network={current} activeSegment={active} demo={release.mode === "demo"} onSelect={setSelected}
           />
-          <SegmentRanking features={filtered} activeSegment={active} filter={filter} onFilter={setFilter} onSelect={setSelected} />
+          <SegmentRanking
+            features={filtered} activeSegment={active} filter={filter} query={query}
+            onQuery={setQuery} onFilter={setFilter} onSelect={setSelected}
+          />
         </div>
         <SegmentDetails history={history} date={date} />
         <footer className="footer">

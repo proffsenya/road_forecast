@@ -15,6 +15,29 @@ function pointDistance(x: number, y: number, start: Point, end: Point) {
   return Math.hypot(firstX + part * dx - x, firstY + part * dy - y);
 }
 
+function projection(network: ForecastFeature[], demo: boolean): (point: Point) => Point {
+  if (demo || network.length === 0) {
+    const [west, south, east, north] = demoBounds;
+    return ([lon, lat]) => [(lon - west) / (east - west) * demoView[0], (north - lat) / (north - south) * demoView[1]];
+  }
+  let west = Infinity;
+  let east = -Infinity;
+  let south = Infinity;
+  let north = -Infinity;
+  for (const feature of network) {
+    for (const [lon, lat] of feature.geometry.coordinates) {
+      west = Math.min(west, lon);
+      east = Math.max(east, lon);
+      south = Math.min(south, lat);
+      north = Math.max(north, lat);
+    }
+  }
+  const middleLat = (north + south) / 2;
+  const cosine = Math.cos(middleLat * Math.PI / 180);
+  const scale = Math.min(855 / Math.max((east - west) * cosine, 1e-8), 390 / Math.max(north - south, 1e-8));
+  return ([lon, lat]) => [470 + (lon - (west + east) / 2) * cosine * scale, 280 + (middleLat - lat) * scale];
+}
+
 interface Route {
   points: Point[];
   feature: ForecastFeature;
@@ -33,6 +56,8 @@ export class ForecastMap {
   private readonly lifetime = new AbortController();
   private background: HTMLCanvasElement | null = null;
   private features: ForecastFeature[] = [];
+  private network: ForecastFeature[] = [];
+  private project = projection([], false);
   private display: Route[] = [];
   private highlighted: string | null = null;
   private drag: Drag | null = null;
@@ -71,7 +96,11 @@ export class ForecastMap {
     this.cancel();
   }
 
-  setFeatures(features: ForecastFeature[], highlighted: string | null, demo: boolean) {
+  setFeatures(features: ForecastFeature[], network: ForecastFeature[], highlighted: string | null, demo: boolean) {
+    if (network !== this.network || demo !== this.demo) {
+      this.network = network;
+      this.project = projection(network, demo);
+    }
     this.features = features;
     this.highlighted = highlighted;
     this.demo = demo;
@@ -150,22 +179,6 @@ export class ForecastMap {
     return best;
   }
 
-  private projection(): (point: Point) => Point {
-    const points = this.features.flatMap((feature) => feature.geometry.coordinates);
-    if (this.demo || points.length === 0) {
-      const [west, south, east, north] = demoBounds;
-      return ([lon, lat]) => [(lon - west) / (east - west) * demoView[0], (north - lat) / (north - south) * demoView[1]];
-    }
-    const west = Math.min(...points.map(([lon]) => lon));
-    const east = Math.max(...points.map(([lon]) => lon));
-    const south = Math.min(...points.map(([, lat]) => lat));
-    const north = Math.max(...points.map(([, lat]) => lat));
-    const middleLat = (north + south) / 2;
-    const cosine = Math.cos(middleLat * Math.PI / 180);
-    const scale = Math.min(855 / Math.max((east - west) * cosine, 1e-8), 390 / Math.max(north - south, 1e-8));
-    return ([lon, lat]) => [470 + (lon - (west + east) / 2) * cosine * scale, 280 + (middleLat - lat) * scale];
-  }
-
   private draw() {
     const { canvas, context: ctx } = this;
     const { width, height } = canvas.getBoundingClientRect();
@@ -199,11 +212,10 @@ export class ForecastMap {
       }
     }
 
-    const project = this.projection();
     const previous: Route[] = [];
     let selected: Route | null = null;
     for (const feature of this.features) {
-      const points = feature.geometry.coordinates.map(project).map(([x, y]): Point => [left + x * scale, top + y * scale]);
+      const points = feature.geometry.coordinates.map(this.project).map(([x, y]): Point => [left + x * scale, top + y * scale]);
       const route = { points, feature };
       if (this.highlighted === feature.properties.segment_id) selected = route;
       else previous.push(route);

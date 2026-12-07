@@ -1,4 +1,5 @@
 const shapes = {
+  search: <><circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.5 14.5 20 20"/></>,
   brand: <><path d="M3 17c4-2 5-6 8-8l8-4M5 21c4-2 6-5 9-8l7-3M3 8l4 1m9 10 4 1"/><path d="m11 15 1.5-1.5m2.5-2.3 1.4-.7" strokeWidth="1.35"/></>,
   map: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></>,
   chart: <><path d="M4 4v16h16M9 15v-3m5 3V8m5 7V5"/></>,

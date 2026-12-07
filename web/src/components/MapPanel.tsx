@@ -7,12 +7,13 @@ import type { ForecastFeature } from "../types";
 interface MapPanelProps {
   subtitle: string;
   features: ForecastFeature[];
+  network: ForecastFeature[];
   activeSegment: string | null;
   demo: boolean;
   onSelect: (segment: string) => void;
 }
 
-export function MapPanel({ subtitle, features, activeSegment, demo, onSelect }: MapPanelProps) {
+export function MapPanel({ subtitle, features, network, activeSegment, demo, onSelect }: MapPanelProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<ForecastMap | null>(null);
   const [zoomInDisabled, setZoomInDisabled] = useState(false);
@@ -32,8 +33,8 @@ export function MapPanel({ subtitle, features, activeSegment, demo, onSelect }: 
   }, [onSelect]);
 
   useEffect(() => {
-    view.current?.setFeatures(features, activeSegment, demo);
-  }, [features, activeSegment, demo, onSelect]);
+    view.current?.setFeatures(features, network, activeSegment, demo);
+  }, [features, network, activeSegment, demo, onSelect]);
 
   return (
     <section className="card map-card" aria-labelledby="map-heading">

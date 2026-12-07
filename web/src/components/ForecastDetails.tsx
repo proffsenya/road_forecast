@@ -13,8 +13,15 @@ const filters: Record<SegmentFilter, string> = {
   issues: "С замечаниями",
 };
 
-export function filterRoutes(features: ForecastFeature[], filter: SegmentFilter) {
+function searchTokens(value: string) {
+  return value.toLocaleLowerCase("ru").replaceAll("ё", "е").trim().split(/\s+/).filter(Boolean);
+}
+
+export function filterRoutes(features: ForecastFeature[], filter: SegmentFilter, query: string) {
+  const terms = searchTokens(query);
   return features.filter(({ properties }) => {
+    const searchable = [properties.name, properties.description, properties.district, properties.segment_id];
+    if (terms.length && !terms.every((term) => searchTokens(searchable.join(" ")).join(" ").includes(term))) return false;
     if (filter === "high") return band(properties.expected_crashes) === "high";
     if (filter === "issues") return properties.status !== "ok";
     return true;
@@ -64,19 +71,32 @@ interface RankingProps {
   features: ForecastFeature[];
   activeSegment: string | null;
   filter: SegmentFilter;
+  query: string;
+  onQuery: (query: string) => void;
   onFilter: (filter: SegmentFilter) => void;
   onSelect: (segment: string) => void;
 }
 
-export function SegmentRanking({ features, activeSegment, filter, onFilter, onSelect }: RankingProps) {
+export function SegmentRanking({ features, activeSegment, filter, query, onQuery, onFilter, onSelect }: RankingProps) {
   const list = useRef<HTMLDivElement>(null);
 
   return (
     <aside className="card ranking-card" aria-labelledby="ranking-heading">
       <div className="card-heading ranking-header">
         <div><h2 id="ranking-heading">Участки</h2><p>По ожидаемому числу ДТП</p></div>
-        <span className="count">{features.length}</span>
+        <span className="count" aria-live="polite" aria-label={`Найдено участков: ${features.length}`}>{features.length}</span>
       </div>
+      <label className="ranking-search">
+        <Icon name="search" />
+        <span className="sr-only">Поиск участка по улице, району или ID</span>
+        <input
+          type="search" value={query} placeholder="Улица, район или ID"
+          onChange={(event) => {
+            if (list.current) list.current.scrollTop = 0;
+            onQuery(event.currentTarget.value);
+          }}
+        />
+      </label>
       <div className="ranking-controls" role="group" aria-label="Фильтр участков">
         {(["all", "high", "issues"] as const).map((value) => (
           <button key={value} aria-pressed={filter === value} onClick={() => {
@@ -88,7 +108,7 @@ export function SegmentRanking({ features, activeSegment, filter, onFilter, onSe
         ))}
       </div>
       <div className="ranking-list" ref={list}>
-        {features.length === 0 && <p className="empty">На выбранную дату участков с таким фильтром нет.</p>}
+        {features.length === 0 && <p className="empty">{query.trim() ? "Ничего не найдено. Проверь запрос и фильтр." : "На выбранную дату участков с таким фильтром нет."}</p>}
         {features.map(({ id, properties: item }) => {
           const category = band(item.expected_crashes);
           return (
