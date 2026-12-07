@@ -4,7 +4,7 @@ import type { Point } from "../types";
 export const demoBounds = [37.503, 55.710, 37.678, 55.775];
 export const demoView: Point = [940, 560];
 export const basePadding = 145;
-export const landColor = "#1b2934";
+export const landColor = "#edf2f6";
 
 const river: Point[] = [
   [-42,158], [12,159], [61,198], [92,256], [122,276], [162,273], [190,243],
@@ -116,21 +116,21 @@ export function makeBasemap() {
   ctx.translate(0, basePadding);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  for (const street of connectingStreets) stroke(ctx, street, 1.4, "#354755");
+  for (const street of connectingStreets) stroke(ctx, street, 1.4, "#dbe4ec");
   for (const park of parks) {
     curved(ctx, [...park, park[0]]);
-    ctx.fillStyle = "#233a37";
-    ctx.strokeStyle = "#36514b";
+    ctx.fillStyle = "#dce9e2";
+    ctx.strokeStyle = "#ccdcd4";
     ctx.lineWidth = 1;
     ctx.fill();
     ctx.stroke();
   }
-  stroke(ctx, river, 34, "#345d6f");
-  stroke(ctx, river, 32, "#254759");
-  stroke(ctx, canal, 14, "#345d6f");
-  stroke(ctx, canal, 12, "#254759");
-  for (const road of mainRoads) stroke(ctx, road, 4.8, "#283c49");
-  for (const road of mainRoads) stroke(ctx, road, 2.9, "#52636d");
+  stroke(ctx, river, 34, "#c6dbe8");
+  stroke(ctx, river, 32, "#d4e5f0");
+  stroke(ctx, canal, 14, "#c6dbe8");
+  stroke(ctx, canal, 12, "#d4e5f0");
+  for (const road of mainRoads) stroke(ctx, road, 4.8, "#d0dce7");
+  for (const road of mainRoads) stroke(ctx, road, 2.9, "#fbfdff");
   return canvas;
 }
 
@@ -143,13 +143,13 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, left: number, top: n
     const px = left + x * scale;
     const py = top + y * scale;
     if (py < 11 || py > height - 9) continue;
-    ctx.font = `${kind ? "italic" : "600"} ${size}px "PT Sans", sans-serif`;
+    ctx.font = `${kind ? "italic" : "600"} ${size}px "Avenir Next", system-ui, sans-serif`;
     ctx.strokeStyle = landColor;
     ctx.lineWidth = 2.3;
     const half = ctx.measureText(label).width / 2;
     if (px - half < 3 || px + half > width - 3) continue;
     if (kind !== "water") ctx.strokeText(label, px, py);
-    ctx.fillStyle = kind === "park" ? "#9abcab" : kind === "water" ? "#8fbacc" : "#a9bbc5";
+    ctx.fillStyle = kind === "park" ? "#527165" : kind === "water" ? "#4a7089" : "#526477";
     ctx.fillText(label, px, py);
   }
   ctx.restore();
