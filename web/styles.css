@@ -444,9 +444,20 @@ h1 { font-size: clamp(33px, 4vw, 53px); line-height: 1.02; letter-spacing: -.045
   .heading { flex-wrap: wrap; align-items: flex-start; }
   h1 { font-size: clamp(32px, 8.2vw, 44px); }
   .heading-actions { flex-shrink: 1; max-width: 100%; }
-  .toolbar { flex-wrap: wrap; padding: 8px; }
-  .date-controls { width: 100%; }
-  .date-group { width: 100%; }
+  .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+  }
+  .date-group { display: contents; }
+  .date-group > .toolbar-label { grid-row: 1; grid-column: 1; margin: 0; }
+  .model-group { grid-row: 1; grid-column: 2; }
+  .model-group > .toolbar-label { display: none; }
+  .model-group .select-shell { min-height: 29px; }
+  .model-group select { min-height: 27px; }
+  .date-controls { grid-row: 2; grid-column: 1 / -1; width: 100%; }
   .date-button { min-width: 0; flex: 1; padding-inline: 4px; }
   .date-button strong { font-size: 12px; }
   .map-grid { grid-template-columns: 1fr; --map-height: 350px; }

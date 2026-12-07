@@ -49,7 +49,7 @@ export function ModelDifference({ horizons, coverage }: { horizons: Horizon[]; c
               </span>
               <strong
                 className={`difference-value ${direction}`}
-                title={delta === null ? "Нет сопоставимых оценок для расчёта изменения" : undefined}
+                aria-label={delta === null ? "Нет сопоставимых оценок для расчёта изменения" : undefined}
               >
                 {display}
               </strong>
