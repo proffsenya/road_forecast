@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 
 from road_forecast.demo import demo_snapshots
 from road_forecast.domain import Event, Weather, WeatherRun, at_hour
-from road_forecast.http import ForecastData, create_handler
+from road_forecast.catalog import ForecastData
+from road_forecast.http import MAX_SNAPSHOT_BYTES, create_handler
 from road_forecast.inputs import load_snapshot
 from road_forecast.models import fixed_weight, metrics
 from road_forecast.preparation import nearest_segment, prepare_history
@@ -17,8 +18,9 @@ from road_forecast.service import day_weather, select_run
 
 
 class BufferedConnection:
-    def __init__(self, path):
-        self.request = io.BytesIO(f"GET {path} HTTP/1.0\r\nHost: localhost\r\n\r\n".encode())
+    def __init__(self, path, method, headers, payload):
+        fields = "".join(f"{key}: {value}\r\n" for key, value in headers.items())
+        self.request = io.BytesIO(f"{method} {path} HTTP/1.0\r\nHost: localhost\r\n{fields}\r\n".encode() + payload)
         self.response = io.BytesIO()
 
     def makefile(self, *_args):
@@ -33,15 +35,16 @@ class ForecastTests(unittest.TestCase):
     def setUpClass(cls):
         cls.snapshots = tuple(demo_snapshots())
         cls.data = ForecastData(cls.snapshots)
-        cls.key = cls.data.ordered[0]
-        cls.release = cls.data.releases[cls.key]
+        cls.forecast = cls.data.get()
+        cls.release = cls.forecast.metadata
+        cls.key = cls.release["id"]
         cls.segment = cls.snapshots[-1].segments[0]
         cls.day = date.fromisoformat(cls.release["target_dates"][0])
         cls.issue = at_hour(cls.day - timedelta(days=1), 6)
 
-    def request(self, path, **handler_options):
-        connection = BufferedConnection(path)
-        handler = create_handler(self.data, **handler_options)
+    def request(self, path, *, data=None, method="GET", headers=None, payload=b"", **handler_options):
+        connection = BufferedConnection(path, method, headers or {}, payload)
+        handler = create_handler(data or self.data, **handler_options)
         handler.log_message = lambda *_args: None
         handler(connection, ("127.0.0.1", 0), None)
         head, body = connection.response.getvalue().split(b"\r\n\r\n", 1)
@@ -49,8 +52,8 @@ class ForecastTests(unittest.TestCase):
         return status, head.decode(), body
 
     def test_release_contract_and_determinism(self):
-        self.assertEqual(len(self.data.ordered), 3)
-        records = self.data.features(self.key, "m2")["features"]
+        self.assertEqual(len(self.data.list_releases()), 3)
+        records = self.forecast.features("m2")["features"]
         self.assertEqual(len(records), 16 * 7)
         self.assertEqual(len({feature["id"] for feature in records}), len(records))
         for feature in records:
@@ -63,7 +66,7 @@ class ForecastTests(unittest.TestCase):
                 self.assertIsNotNone(props["reason"])
             else:
                 self.assertGreaterEqual(props["expected_crashes"], 0)
-        records_again = ForecastData((self.snapshots[-1],)).features(self.key, "m2")["features"]
+        records_again = ForecastData((self.snapshots[-1],)).get(self.key).features("m2")["features"]
         self.assertEqual(records_again, records)
 
     def test_map_and_export_use_same_records(self):
@@ -83,6 +86,7 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual([row["segment_id"] for row in entries], [item["properties"]["segment_id"] for item in records])
         self.assertEqual(self.request("/api/forecast?model=unknown")[0], HTTPStatus.BAD_REQUEST)
         self.assertEqual(self.request("/api/forecast?release=missing")[0], HTTPStatus.NOT_FOUND)
+
     def test_static_frontend_routes_and_api_without_build(self):
         with TemporaryDirectory() as directory:
             root = Path(directory).resolve()
@@ -101,6 +105,51 @@ class ForecastTests(unittest.TestCase):
             self.assertIn("javascript", headers)
             self.assertEqual(self.request("/src/main.tsx", web_root=root)[0], HTTPStatus.NOT_FOUND)
 
+    def test_snapshot_upload_persists_and_is_reusable_after_restart(self):
+        status, headers, payload = self.request("/api/example-snapshot")
+        self.assertEqual(status, HTTPStatus.OK)
+        self.assertIn("snapshot-example.json", headers)
+        self.assertTrue(json.loads(payload)["synthetic"])
+        options = {
+            "method": "POST",
+            "headers": {"Content-Type": "application/json", "Content-Length": str(len(payload))},
+            "payload": payload,
+        }
+
+        with TemporaryDirectory() as directory:
+            imports = Path(directory) / "imports"
+            data = ForecastData((), imports_dir=imports)
+            status, _, body = self.request("/api/releases", data=data, **options)
+            self.assertEqual(status, HTTPStatus.CREATED)
+            release = json.loads(body)["release"]
+            self.assertEqual(release["mode"], "example")
+            self.assertEqual(len(data.get(release["id"]).features("m2")["features"]), 14)
+            self.assertEqual(list(imports.glob("*.json"))[0].read_bytes(), payload)
+            self.assertEqual(self.request("/api/releases", data=data, **options)[0], HTTPStatus.CONFLICT)
+
+            reopened = ForecastData((), imports_dir=imports)
+            self.assertEqual(reopened.list_releases(), [release])
+            status, _, body = self.request("/api/forecast", data=reopened)
+            self.assertEqual(status, HTTPStatus.OK)
+            self.assertEqual(json.loads(body)["release"]["id"], release["id"])
+
+    def test_snapshot_upload_rejects_invalid_requests_before_publishing(self):
+        with TemporaryDirectory() as directory:
+            data = ForecastData((), imports_dir=Path(directory))
+            for content_type, length, body, expected in [
+                ("text/plain", 2, b"{}", HTTPStatus.UNSUPPORTED_MEDIA_TYPE),
+                ("application/json", MAX_SNAPSHOT_BYTES + 1, b"", HTTPStatus.REQUEST_ENTITY_TOO_LARGE),
+                ("application/json", 1, b"{", HTTPStatus.BAD_REQUEST),
+                ("application/json", 2, b"{}", HTTPStatus.BAD_REQUEST),
+            ]:
+                with self.subTest(content_type=content_type, length=length, body=body):
+                    status, _, _ = self.request(
+                        "/api/releases", data=data, method="POST", payload=body,
+                        headers={"Content-Type": content_type, "Content-Length": str(length)},
+                    )
+                    self.assertEqual(status, expected)
+            self.assertEqual(data.list_releases(), [])
+            self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_weather_cutoff_and_statuses(self):
         clear = Weather("clear", -2, 0)
@@ -143,7 +192,7 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual(rows[0].available_at, available)
 
     def test_eval_has_common_and_complete_weather_comparisons(self):
-        evaluation = self.data.evaluations[self.key]
+        evaluation = self.forecast.evaluation
         self.assertTrue(evaluation["available"])
         self.assertEqual([item["lead"] for item in evaluation["horizons"]], [1, 7])
         for item in evaluation["horizons"]:
@@ -184,7 +233,7 @@ class ForecastTests(unittest.TestCase):
             path.write_text(json.dumps(case))
             snapshot = load_snapshot(path)
         data = ForecastData((snapshot,))
-        records = data.features(snapshot.release_id, "m2", self.day.isoformat())["features"]
+        records = data.get(snapshot.release_id).features("m2", self.day.isoformat())["features"]
         self.assertEqual(records[0]["properties"]["expected_crashes"], 0)
         self.assertIsNone(records[1]["properties"]["expected_crashes"])
         self.assertEqual(records[1]["properties"]["reason"], "missing_length")

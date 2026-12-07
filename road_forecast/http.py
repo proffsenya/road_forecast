@@ -7,52 +7,12 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .models import MODEL_NAMES, train
-from .service import evaluate, make_release
+from .catalog import DuplicateRelease
+from .example import snapshot_example
+from .models import MODEL_NAMES
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web" / "dist"
-
-
-class ForecastData:
-    def __init__(self, snapshots):
-        self.releases = {}
-        self.records = {}
-        self.segments = {}
-        self.evaluations = {}
-        snapshots_by_id = {}
-        for snapshot in snapshots:
-            if snapshot.release_id in self.releases:
-                raise ValueError(f"duplicate release ID: {snapshot.release_id}")
-            release, records = make_release(snapshot, train(snapshot.history))
-            key = release["id"]
-            self.releases[key] = release
-            self.records[key] = records
-            self.segments[key] = {item.id: item for item in snapshot.segments}
-            snapshots_by_id[key] = snapshot
-        self.ordered = sorted(
-            self.releases, key=lambda key: (self.releases[key]["issued_at"], self.releases[key]["revision"]),
-            reverse=True,
-        )
-        self.evaluations = {key: evaluate(snapshots_by_id[key]) for key in self.ordered}
-
-    def features(self, key, model, day=None):
-        features = []
-        segments = self.segments[key]
-        for record in self.records[key][model]:
-            if day and record["date"] != day:
-                continue
-            segment = segments[record["segment_id"]]
-            features.append({
-                "type": "Feature",
-                "id": f'{segment.id}:{record["date"]}',
-                "geometry": {"type": "LineString", "coordinates": segment.coordinates},
-                "properties": {
-                    **record, "name": segment.name, "description": segment.description,
-                    "district": segment.district, "road_class": segment.road_class,
-                    "length_km": segment.length_km if segment.input_status()[0] == "ok" else None,
-                },
-            })
-        return {"type": "FeatureCollection", "features": features}
+MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024
 
 
 def to_csv(features):
@@ -106,37 +66,80 @@ def create_handler(data, web_root=WEB_ROOT):
             media = mimetypes.guess_type(target)[0] or "application/octet-stream"
             self.send_payload(target.read_bytes(), media=media)
 
+        def do_POST(self):
+            if urlsplit(self.path).path != "/api/releases":
+                self.error(HTTPStatus.NOT_FOUND, "Метод API не найден.")
+                return
+            if data.imports_dir is None:
+                self.error(HTTPStatus.METHOD_NOT_ALLOWED, "Импорт выпусков отключён.")
+                return
+            if self.headers.get_content_type() != "application/json":
+                self.error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Загрузите файл JSON.")
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                size = 0
+            if size > MAX_SNAPSHOT_BYTES:
+                self.error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Максимальный размер снимка — 8 МиБ.")
+                return
+            if size < 1:
+                self.error(HTTPStatus.BAD_REQUEST, "Снимок пуст.")
+                return
+            payload = self.rfile.read(size)
+            if len(payload) != size:
+                self.error(HTTPStatus.BAD_REQUEST, "Загрузка снимка прервана.")
+                return
+            try:
+                release = data.import_snapshot(payload)
+            except DuplicateRelease:
+                self.error(HTTPStatus.CONFLICT, "Такой выпуск уже есть. Откройте его в журнале или укажите новую редакцию.")
+            except (UnicodeError, json.JSONDecodeError):
+                self.error(HTTPStatus.BAD_REQUEST, "Файл должен содержать корректный JSON в кодировке UTF-8.")
+            except KeyError as error:
+                self.error(HTTPStatus.BAD_REQUEST, f"В снимке отсутствует обязательное поле {error.args[0]}.")
+            except (ValueError, TypeError, OverflowError, RecursionError, RuntimeError) as error:
+                self.error(HTTPStatus.BAD_REQUEST, f"Снимок не прошёл проверку. {error}")
+            except OSError:
+                self.error(HTTPStatus.INTERNAL_SERVER_ERROR, "Не удалось записать снимок на диск.")
+            else:
+                self.json({"release": release}, HTTPStatus.CREATED)
+
         def api(self, path, query):
             if path == "/api/health":
                 self.json({"status": "ok"})
                 return
             if path == "/api/releases":
-                self.json({"releases": [data.releases[key] for key in data.ordered]})
+                self.json({"releases": data.list_releases(), "import_enabled": data.imports_dir is not None})
+                return
+            if path == "/api/example-snapshot":
+                payload = json.dumps(snapshot_example(), ensure_ascii=False, indent=2).encode("utf-8")
+                self.send_payload(payload, filename="snapshot-example.json")
                 return
             if path not in {"/api/forecast", "/api/evaluation", "/api/export"}:
                 self.error(HTTPStatus.NOT_FOUND, "Метод API не найден.")
                 return
 
-            key = query.get("release", [data.ordered[0]])[0]
-            if key not in data.releases:
+            release = data.get(query.get("release", [None])[0])
+            if release is None:
                 self.error(HTTPStatus.NOT_FOUND, "Выпуск не найден.")
                 return
             if path == "/api/evaluation":
-                self.json(data.evaluations[key])
+                self.json(release.evaluation)
                 return
 
             model = query.get("model", ["m2"])[0]
             day = query.get("date", [None])[0]
-            if model not in MODEL_NAMES or (day is not None and day not in data.releases[key]["target_dates"]):
+            if model not in MODEL_NAMES or (day is not None and day not in release.metadata["target_dates"]):
                 self.error(HTTPStatus.BAD_REQUEST, "Модель или дата не входят в выбранный выпуск.")
                 return
-            collection = data.features(key, model, day)
+            collection = release.features(model, day)
             if path == "/api/forecast":
-                self.json({"release": data.releases[key], **collection})
+                self.json({"release": release.metadata, **collection})
                 return
 
             format_ = query.get("format", ["geojson"])[0]
-            stem = f'forecast-{data.releases[key]["issued_at"][:10]}-{model}'
+            stem = f'forecast-{release.metadata["issued_at"][:10]}-{model}'
             if format_ == "geojson":
                 content = json.dumps(collection, ensure_ascii=False, allow_nan=False, indent=2).encode("utf-8")
                 self.send_payload(content, media="application/geo+json", filename=f"{stem}.geojson")
