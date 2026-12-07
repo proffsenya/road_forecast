@@ -22,7 +22,7 @@ export const weekday = (value: string) => dateFormat(value, { weekday: "short" }
 export const clock = (value: string) => dateFormat(value, { hour: "2-digit", minute: "2-digit" });
 
 export const routeColors = {
-  high: "#a7372c", medium: "#925b18", low: "#23694e", unavailable: "#626e74",
+  high: "#fa8a81", medium: "#edbd6f", low: "#8ed1b5", unavailable: "#a5b2bc",
 };
 
 export function band(value: number | null) {

@@ -4,7 +4,7 @@ import type { Point } from "../types";
 export const demoBounds = [37.503, 55.710, 37.678, 55.775];
 export const demoView: Point = [940, 560];
 export const basePadding = 145;
-export const landColor = "#efeee3";
+export const landColor = "#1b2934";
 
 const river: Point[] = [
   [-42,158], [12,159], [61,198], [92,256], [122,276], [162,273], [190,243],
@@ -116,25 +116,25 @@ export function makeBasemap() {
   ctx.translate(0, basePadding);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  for (const street of connectingStreets) stroke(ctx, street, 1.4, "#d0d2c3");
+  for (const street of connectingStreets) stroke(ctx, street, 1.4, "#354755");
   for (const park of parks) {
     curved(ctx, [...park, park[0]]);
-    ctx.fillStyle = "#dce2cd";
-    ctx.strokeStyle = "#c9d3be";
+    ctx.fillStyle = "#233a37";
+    ctx.strokeStyle = "#36514b";
     ctx.lineWidth = 1;
     ctx.fill();
     ctx.stroke();
   }
-  stroke(ctx, river, 34, "#a6bdc1");
-  stroke(ctx, river, 32, "#bcd3d8");
-  stroke(ctx, canal, 14, "#a6bdc1");
-  stroke(ctx, canal, 12, "#bcd3d8");
-  for (const road of mainRoads) stroke(ctx, road, 4.8, "#c3c8bb");
-  for (const road of mainRoads) stroke(ctx, road, 2.9, "#fdfbf2");
+  stroke(ctx, river, 34, "#345d6f");
+  stroke(ctx, river, 32, "#254759");
+  stroke(ctx, canal, 14, "#345d6f");
+  stroke(ctx, canal, 12, "#254759");
+  for (const road of mainRoads) stroke(ctx, road, 4.8, "#283c49");
+  for (const road of mainRoads) stroke(ctx, road, 2.9, "#52636d");
   return canvas;
 }
 
-export function drawCaptions(ctx: CanvasRenderingContext2D, left: number, top: number, scale: number, width: number) {
+export function drawCaptions(ctx: CanvasRenderingContext2D, left: number, top: number, scale: number, width: number, height: number) {
   ctx.save();
   for (const [x, y, label, kind] of captions) {
     ctx.textAlign = "center";
@@ -142,11 +142,14 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, left: number, top: n
     const size = Math.min(13, Math.max(10, 13 * scale));
     const px = left + x * scale;
     const py = top + y * scale;
+    if (py < 11 || py > height - 9) continue;
     ctx.font = `${kind ? "italic" : "600"} ${size}px "PT Sans", sans-serif`;
     ctx.strokeStyle = landColor;
     ctx.lineWidth = 2.3;
+    const half = ctx.measureText(label).width / 2;
+    if (px - half < 3 || px + half > width - 3) continue;
     if (kind !== "water") ctx.strokeText(label, px, py);
-    ctx.fillStyle = kind === "park" ? "#4f6550" : kind === "water" ? "#365b68" : "#56656a";
+    ctx.fillStyle = kind === "park" ? "#9abcab" : kind === "water" ? "#8fbacc" : "#a9bbc5";
     ctx.fillText(label, px, py);
   }
   ctx.restore();

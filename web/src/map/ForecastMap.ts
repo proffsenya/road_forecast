@@ -202,9 +202,9 @@ export class ForecastMap {
     if (this.demo) {
       this.background ??= makeBasemap();
       ctx.drawImage(this.background, left, top - basePadding * scale, demoView[0] * scale, (demoView[1] + 2 * basePadding) * scale);
-      drawCaptions(ctx, left, top, scale, width);
+      drawCaptions(ctx, left, top, scale, width, height);
     } else {
-      ctx.strokeStyle = "#dedfd2";
+      ctx.strokeStyle = "#293b48";
       for (let x = 0; x < width; x += 28) {
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
       }
@@ -234,12 +234,12 @@ export class ForecastMap {
     route.points.forEach(([x, y], index) => index === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = selected ? 8.5 : 5.4;
-    ctx.strokeStyle = selected ? "#22333e" : "#fffdf6";
+    ctx.lineWidth = selected ? 8 : 5.4;
+    ctx.strokeStyle = selected ? "#f2c761" : "#101820";
     ctx.stroke();
     if (selected) {
-      ctx.lineWidth = 6.2;
-      ctx.strokeStyle = "#fffdf6";
+      ctx.lineWidth = 6.1;
+      ctx.strokeStyle = "#101820";
       ctx.stroke();
     }
     ctx.lineWidth = selected ? 4.1 : 3.1;
@@ -262,14 +262,13 @@ export class ForecastMap {
     ctx.beginPath();
     ctx.moveTo(x, y - 3);
     ctx.lineTo(x, top + 24);
-    ctx.strokeStyle = "#22333e";
+    ctx.strokeStyle = "#f2c761";
     ctx.lineWidth = 1.2;
     ctx.stroke();
-    ctx.fillStyle = "#f8edcd";
+    ctx.fillStyle = "#f2c761";
     ctx.fillRect(left, top, width, 24);
-    ctx.strokeRect(left, top, width, 24);
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#22333e";
+    ctx.fillStyle = "#101820";
     ctx.fillText(text, left + 8, top + 12);
     ctx.textBaseline = "alphabetic";
   }

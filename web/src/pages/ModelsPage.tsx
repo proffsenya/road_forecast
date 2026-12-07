@@ -1,4 +1,5 @@
 import { apiPath, useApi } from "../api";
+import { ModelDifference, horizonMetrics } from "../components/ModelDifference";
 import { RequestNotice } from "../components/RequestNotice";
 import { number, shortDate, wholeDate } from "../format";
 import type { Coverage, Evaluation, Horizon, Model, Release } from "../types";
@@ -10,7 +11,7 @@ const labels: Record<Model, string> = {
 
 function HorizonRows({ horizon, coverage }: { horizon: Horizon; coverage: Coverage }) {
   const full = coverage === "full";
-  const data = full ? horizon.full_weather_metrics : horizon.metrics;
+  const data = horizonMetrics(horizon, coverage);
   const count = full ? horizon.full_weather_size : horizon.sample_size;
   const minDeviance = Math.min(...Object.values(data).map((metrics) => metrics.deviance));
 
@@ -27,8 +28,8 @@ function HorizonRows({ horizon, coverage }: { horizon: Horizon; coverage: Covera
         if (!metrics) return null;
         return (
           <tr key={model}>
-            <th scope="row"><span className="model-code">{model.toUpperCase()}</span>{labels[model]}</th>
-            <td className={metrics.deviance === minDeviance ? "model-best" : undefined}>{number(metrics.deviance, 3)}</td>
+            <th scope="row"><span className="model-code">{model.toUpperCase()}</span><span className="model-label">{labels[model]}</span></th>
+            <td className={metrics.deviance === minDeviance ? "model-best" : undefined}>{number(metrics.deviance, 4)}</td>
             <td>{number(metrics.mae, 3)}</td>
             <td>{number(metrics.rmse, 3)}</td>
             <td>{number(metrics.predicted, 2)} / {metrics.observed}</td>
@@ -66,6 +67,7 @@ function ModelScores({ evaluation, release, coverage, onCoverage }: {
         <button aria-pressed={coverage === "common"} onClick={() => onCoverage("common")}>Общая выборка</button>
         <button aria-pressed={coverage === "full"} onClick={() => onCoverage("full")}>Полные метеоданные</button>
       </div>
+      <ModelDifference horizons={evaluation.horizons} coverage={coverage} />
       <div className="table-scroll" tabIndex={0} role="region" aria-label="Таблица ошибок по моделям и горизонтам">
         <table className="table comparison-table">
           <thead>
