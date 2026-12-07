@@ -1,156 +1,207 @@
 import type { Point } from "../types";
 
-// Original schematic of central Moscow. Display geometry is intentionally simplified.
-export const demoBounds = [37.503, 55.710, 37.678, 55.775];
-export const demoView: Point = [940, 560];
-export const basePadding = 145;
+type RoadKind = "major" | "collector" | "street" | "pedestrian";
+type Bounds = [west: number, south: number, east: number, north: number];
+
+interface MoscowExtract {
+  roads: [id: number, kind: RoadKind, name: string, coordinates: Point[]][];
+  parks: Point[][][];
+  water: Point[][][];
+  rivers: Point[][];
+  places: [name: string, coordinates: Point][];
+}
+
+interface Label {
+  name: string;
+  center: Point;
+  angle: number;
+  rank: number;
+  length: number;
+}
+
+export interface MapTransform {
+  scale: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export const moscowBounds: Bounds = [37.493, 55.709, 37.680, 55.784];
 export const landColor = "#edf2f6";
 
-const river: Point[] = [
-  [-42,158], [12,159], [61,198], [92,256], [122,276], [162,273], [190,243],
-  [226,203], [259,196], [291,243], [339,256], [376,251], [406,263], [425,311],
-  [414,362], [371,396], [314,414], [268,436], [256,476], [294,525], [339,546],
-  [402,540], [445,505], [471,454], [516,426], [559,412], [598,368], [624,345],
-  [663,348], [703,363], [750,373], [780,391], [811,426], [816,463],
-  [796,501], [766,527], [763,570], [801,616],
-];
+const roadKinds: RoadKind[] = ["pedestrian", "street", "collector", "major"];
+const roadWidths: Record<RoadKind, number> = {
+  pedestrian: .9, street: 1.35, collector: 2.1, major: 3.15,
+};
 
-const canal: Point[] = [[590,378], [625,393], [655,399], [697,391], [727,398], [761,415], [797,437], [813,456]];
-const parks: Point[][] = [
-  [[-30,323],[115,302],[189,329],[153,373],[75,404],[-45,387]],
-  [[183,49],[273,56],[299,106],[262,158],[221,154],[188,117]],
-  [[480,448],[509,429],[545,425],[526,457],[501,498],[468,506]],
-  [[383,497],[415,477],[450,467],[443,506],[400,534],[369,532]],
-  [[312,468],[329,427],[358,420],[376,435],[349,465],[337,492]],
-  [[635,331],[650,288],[670,285],[680,312],[661,336]],
-  [[688,26],[750,15],[777,55],[755,87],[716,92],[691,66]],
-  [[837,59],[887,29],[954,27],[978,83],[934,119],[874,112]],
-  [[846,488],[876,454],[925,450],[970,468],[949,516],[895,529]],
-  [[558,485],[590,468],[615,493],[619,539],[571,552]],
-  [[590,212],[621,215],[638,237],[619,266],[588,265],[570,249]],
-];
+let mapRequest: Promise<MoscowBasemap> | undefined;
 
-const mainRoads: Point[][] = [
-  [[-20,353],[80,331],[167,305],[208,304],[270,286],[318,277],[352,268],[391,261],[414,287],[465,281],[504,279],[542,276],[603,267],[647,280],[698,282],[748,263],[814,230],[869,209],[971,212]],
-  [[87,-18],[127,37],[153,103],[151,173],[173,249],[208,304],[223,347],[233,397],[239,457],[264,505],[311,550],[383,572],[472,566],[543,550],[617,554],[687,586]],
-  [[327,-20],[355,29],[398,54],[431,106],[459,143],[492,159],[521,191],[550,228],[577,267],[593,280],[596,303],[591,327],[580,360],[566,390],[546,420],[528,456],[504,486],[474,518],[436,573]],
-  [[405,248],[418,188],[445,151],[492,159],[548,143],[602,125],[675,125],[727,142],[784,161],[811,197],[814,230],[811,271],[829,311],[844,354],[847,417],[831,462],[783,482],[718,480],[662,477],[606,487],[570,476],[528,456],[487,423],[449,390],[433,364],[420,327],[414,287],[405,248]],
-  [[-20,97],[89,89],[151,103],[215,115],[286,106],[353,117],[406,138],[445,151],[490,105],[530,55],[533,-12]],
-  [[286,-24],[296,33],[311,74],[354,117],[386,163],[415,197],[437,180],[477,189],[509,219],[538,243],[569,277],[589,296],[632,302],[678,284],[721,241],[774,227],[816,230],[864,244],[962,286]],
-  [[484,600],[564,575],[606,530],[631,461],[650,407],[662,344],[684,296],[699,254],[707,219],[686,181],[655,150],[632,124],[624,66],[634,-22]],
-  [[-25,504],[71,465],[134,428],[233,397],[286,384],[349,372],[394,351],[433,367],[480,403],[506,374],[531,348],[549,320],[553,297],[542,276],[528,249],[509,219]],
-  [[210,-30],[204,18],[214,61],[237,98],[265,140],[295,171],[322,197],[353,212],[385,238],[404,248],[443,251],[496,267],[542,276]],
-  [[162,587],[209,551],[260,521],[306,485],[349,458],[389,434],[450,390],[494,370],[549,321],[593,302],[655,304],[698,321],[742,330],[781,347],[825,372],[882,400],[963,424]],
-  [[603,-24],[595,25],[623,64],[676,78],[734,81],[790,108],[833,133],[876,136],[927,128],[973,110]],
-  [[950,326],[904,313],[863,311],[829,310],[783,305],[736,293],[695,282],[663,282],[617,268],[579,265]],
-];
+export function loadMoscowBasemap() {
+  mapRequest ??= fetch("/maps/moscow.json").then(async (response) => {
+    if (!response.ok) throw new Error("Не удалось загрузить карту Москвы.");
+    return new MoscowBasemap(await response.json() as MoscowExtract);
+  }).catch((error) => {
+    mapRequest = undefined;
+    throw error;
+  });
+  return mapRequest;
+}
 
-const captions: [number, number, string, string?][] = [
-  [192,202,"Пресненский"], [480,92,"Тверской"], [360,319,"Арбат"],
-  [422,467,"Хамовники"], [737,192,"Басманный"], [690,447,"Замоскворечье"],
-  [862,387,"Таганский"], [92,365,"Дорогомилово"],
-  [476,503,"Парк Горького", "park"], [250,108,"Красная Пресня", "park"],
-  [615,270,"Кремль", "place"], [154,270,"Москва-Сити", "place"],
-  [540,409,"Москва-река", "water"],
-];
+export function withinMoscow([longitude, latitude]: Point) {
+  const [west, south, east, north] = moscowBounds;
+  return west <= longitude && longitude <= east && south <= latitude && latitude <= north;
+}
 
-function curved(ctx: CanvasRenderingContext2D, points: Point[]) {
-  ctx.beginPath();
-  ctx.moveTo(...points[0]);
-  for (let index = 1; index < points.length - 1; index += 1) {
+// Store projected positions in longitude-degree units with Y increasing southward.
+export function project([longitude, latitude]: Point): Point {
+  const radians = Math.max(-85.051129, Math.min(85.051129, latitude)) * Math.PI / 180;
+  return [longitude, -180 / Math.PI * Math.log(Math.tan(Math.PI / 4 + radians / 2))];
+}
+
+export function onScreen([x, y]: Point, { scale, left, top }: MapTransform): Point {
+  return [left + x * scale, top + y * scale];
+}
+
+function addPath(path: Path2D, points: Point[], close = false) {
+  path.moveTo(...points[0]);
+  for (let index = 1; index < points.length; index += 1) path.lineTo(...points[index]);
+  if (close) path.closePath();
+}
+
+function polygonPath(polygons: Point[][][]) {
+  const shape = new Path2D();
+  for (const rings of polygons) {
+    for (const [index, ring] of rings.entries()) {
+      const points = ring.map(project);
+      const [originX, originY] = points[0];
+      let area = 0;
+      for (let edge = 1; edge < points.length; edge += 1) {
+        const [x, y] = points[edge - 1];
+        const [nextX, nextY] = points[edge];
+        area += (x - originX) * (nextY - originY) - (y - originY) * (nextX - originX);
+      }
+      // Opposite winding cuts out holes while overlapping areas stay filled.
+      if ((area > 0) !== (index === 0)) points.reverse();
+      addPath(shape, points, true);
+    }
+  }
+  return shape;
+}
+
+function roadLabel(name: string, points: Point[], rank: number): Label | undefined {
+  const lengths = points.slice(1).map(([x, y], index) => Math.hypot(x - points[index][0], y - points[index][1]));
+  const length = lengths.reduce((sum, edge) => sum + edge, 0);
+  if (!length) return;
+  let remaining = length / 2;
+  for (const [index, edge] of lengths.entries()) {
+    if (remaining > edge || !edge) {
+      remaining -= edge;
+      continue;
+    }
     const [x, y] = points[index];
-    const [nextX, nextY] = points[index + 1];
-    ctx.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
+    const [toX, toY] = points[index + 1];
+    const center: Point = [x + (toX - x) * remaining / edge, y + (toY - y) * remaining / edge];
+    let angle = Math.atan2(toY - y, toX - x);
+    if (angle > Math.PI / 2) angle -= Math.PI;
+    if (angle < -Math.PI / 2) angle += Math.PI;
+    return { name, center, angle, rank, length };
   }
-  ctx.lineTo(...points[points.length - 1]);
 }
 
-function stroke(ctx: CanvasRenderingContext2D, points: Point[], width: number, color: string) {
-  curved(ctx, points);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.stroke();
-}
+export class MoscowBasemap {
+  private readonly water: Path2D;
+  private readonly parks: Path2D;
+  private readonly rivers = new Path2D();
+  private readonly roads: Record<RoadKind, Path2D> = {
+    major: new Path2D(), collector: new Path2D(), street: new Path2D(), pedestrian: new Path2D(),
+  };
+  private readonly labels: Label[] = [];
 
-const connectingStreets: Point[][] = [
-  [[-16,28],[105,47],[204,18],[295,33],[355,29],[451,21],[529,55],[623,62],[719,49],[784,55],[958,69]],
-  [[-16,126],[61,124],[152,122],[228,145],[297,156],[384,155],[459,142]],
-  [[-13,303],[72,305],[131,286],[160,251],[176,202],[214,184],[286,176],[350,182],[415,197]],
-  [[59,198],[121,200],[158,184],[223,178],[286,188],[339,205],[366,241]],
-  [[267,-7],[248,52],[263,80],[311,74],[368,68],[398,54]],
-  [[361,-6],[371,31],[357,64],[358,88],[384,120],[418,145],[438,173]],
-  [[466,13],[467,51],[449,82],[473,111],[512,131],[548,143]],
-  [[537,13],[567,29],[578,68],[575,94],[602,125],[615,161],[655,185],[673,217],[678,244]],
-  [[489,124],[519,159],[548,169],[579,178],[616,199],[647,221],[654,247],[647,280]],
-  [[464,158],[470,189],[468,221],[451,247],[452,287],[466,320],[494,344]],
-  [[416,235],[473,242],[510,241],[539,229],[566,230],[592,238],[623,243],[652,253]],
-  [[418,277],[455,304],[490,303],[525,302],[546,315],[568,321]],
-  [[708,-15],[714,31],[712,57],[734,81],[763,122],[784,161],[792,185],[774,227]],
-  [[803,4],[802,49],[790,108],[766,139],[746,179],[721,242],[720,274],[745,296],[777,312]],
-  [[657,86],[695,108],[727,114],[769,128],[812,131],[859,157],[936,164]],
-  [[805,173],[868,181],[906,192],[961,190]],
-  [[817,251],[856,255],[898,265],[951,272]],
-  [[868,327],[890,349],[909,363],[935,361],[959,348]],
-  [[828,373],[859,378],[884,403],[882,438],[863,458],[829,467]],
-  [[680,358],[685,383],[701,399],[726,412],[747,429],[765,467]],
-  [[592,386],[599,412],[622,428],[666,438],[699,449],[738,452],[776,443],[820,454]],
-  [[634,469],[653,494],[672,528],[707,550],[761,561],[844,547],[886,528],[909,491]],
-  [[545,494],[580,511],[606,530],[635,536],[686,542],[727,528],[766,529]],
-  [[457,533],[489,545],[536,536],[565,543],[592,565],[604,602]],
-  [[192,401],[203,438],[218,476],[254,503],[283,519],[310,541]],
-  [[157,316],[174,347],[189,367],[231,372],[286,361],[323,355],[368,354],[421,333]],
-  [[15,391],[83,376],[148,380],[189,367],[204,309]],
-  [[13,462],[66,423],[118,418],[168,406],[205,426],[225,442]],
-  [[19,539],[84,519],[128,496],[167,464],[191,447]],
-];
+  constructor(data: MoscowExtract) {
+    this.water = polygonPath(data.water);
+    this.parks = polygonPath(data.parks);
+    for (const line of data.rivers) addPath(this.rivers, line.map(project));
+    for (const [, kind, name, coordinates] of data.roads) {
+      const points = coordinates.map(project);
+      addPath(this.roads[kind], points);
+      const label = name && roadLabel(name, points, roadKinds.indexOf(kind));
+      if (label) this.labels.push(label);
+    }
+    for (const [name, coordinates] of data.places) {
+      this.labels.push({ name, center: project(coordinates), angle: 0, rank: 4, length: 0 });
+    }
+    this.labels.sort((a, b) => b.rank - a.rank || b.length - a.length);
+  }
 
-export function makeBasemap() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1880;
-  canvas.height = (demoView[1] + 2 * basePadding) * 2;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Отрисовка карты недоступна.");
-  ctx.scale(2, 2);
-  ctx.fillStyle = landColor;
-  ctx.fillRect(0, 0, demoView[0], demoView[1] + 2 * basePadding);
-  ctx.translate(0, basePadding);
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  for (const street of connectingStreets) stroke(ctx, street, 1.4, "#dbe4ec");
-  for (const park of parks) {
-    curved(ctx, [...park, park[0]]);
+  draw(ctx: CanvasRenderingContext2D, transform: MapTransform, zoom: number) {
+    const { scale, left, top } = transform;
+    ctx.save();
+    ctx.translate(left, top);
+    ctx.scale(scale, scale);
     ctx.fillStyle = "#dce9e2";
-    ctx.strokeStyle = "#ccdcd4";
-    ctx.lineWidth = 1;
-    ctx.fill();
-    ctx.stroke();
-  }
-  stroke(ctx, river, 34, "#c6dbe8");
-  stroke(ctx, river, 32, "#d4e5f0");
-  stroke(ctx, canal, 14, "#c6dbe8");
-  stroke(ctx, canal, 12, "#d4e5f0");
-  for (const road of mainRoads) stroke(ctx, road, 4.8, "#d0dce7");
-  for (const road of mainRoads) stroke(ctx, road, 2.9, "#fbfdff");
-  return canvas;
-}
+    ctx.fill(this.parks);
+    ctx.fillStyle = "#cddfec";
+    ctx.fill(this.water);
+    ctx.strokeStyle = "#cddfec";
+    ctx.lineWidth = 1.8 / scale;
+    ctx.stroke(this.rivers);
 
-export function drawCaptions(ctx: CanvasRenderingContext2D, left: number, top: number, scale: number, width: number, height: number) {
-  ctx.save();
-  for (const [x, y, label, kind] of captions) {
-    ctx.textAlign = "center";
-    if (width < 480 && kind === "park") continue;
-    const size = Math.min(13, Math.max(10, 13 * scale));
-    const px = left + x * scale;
-    const py = top + y * scale;
-    if (py < 11 || py > height - 9) continue;
-    ctx.font = `${kind ? "italic" : "600"} ${size}px "Avenir Next", system-ui, sans-serif`;
-    ctx.strokeStyle = landColor;
-    ctx.lineWidth = 2.3;
-    const half = ctx.measureText(label).width / 2;
-    if (px - half < 3 || px + half > width - 3) continue;
-    if (kind !== "water") ctx.strokeText(label, px, py);
-    ctx.fillStyle = kind === "park" ? "#527165" : kind === "water" ? "#4a7089" : "#526477";
-    ctx.fillText(label, px, py);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    for (const kind of roadKinds) {
+      if (kind === "pedestrian" && zoom < 1.6) continue;
+      const width = roadWidths[kind] * Math.min(1.5, zoom);
+      ctx.strokeStyle = kind === "major" ? "#c2d0dd" : "#d7e1e9";
+      ctx.lineWidth = (width + .8) / scale;
+      ctx.stroke(this.roads[kind]);
+      ctx.strokeStyle = kind === "pedestrian" ? "#e8f0f5" : "#fcfdff";
+      ctx.lineWidth = width / scale;
+      ctx.stroke(this.roads[kind]);
+    }
+    ctx.restore();
+    this.drawLabels(ctx, transform, zoom);
   }
-  ctx.restore();
+
+  private drawLabels(ctx: CanvasRenderingContext2D, transform: MapTransform, zoom: number) {
+    const { width, height, scale } = transform;
+    const positions: Bounds[] = [];
+    const names = new Set<string>();
+    const max = Math.ceil(width * height / 7300);
+    const minRank = zoom >= 1.5 ? 0 : 1;
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const label of this.labels) {
+      if (positions.length >= max) break;
+      if (label.rank < minRank || names.has(label.name)) continue;
+      const [x, y] = onScreen(label.center, transform);
+      const place = label.rank === 4;
+      ctx.font = `${place ? "600 12px" : "500 10px"} "Avenir Next", system-ui, sans-serif`;
+      const textWidth = ctx.measureText(label.name).width;
+      if (!place && label.length * scale < Math.min(45, textWidth * .52)) continue;
+
+      const angle = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, label.angle));
+      const halfWidth = (textWidth * Math.abs(Math.cos(angle)) + 11 * Math.abs(Math.sin(angle))) / 2 + 4;
+      const halfHeight = (textWidth * Math.abs(Math.sin(angle)) + 11 * Math.abs(Math.cos(angle))) / 2 + 3;
+      const box: Bounds = [x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight];
+      const [a, b, c, d] = box;
+      if (a < 5 || b < 4 || c > width - 5 || d > height - 4) continue;
+      if (positions.some(([left, top, right, bottom]) => left <= c && right >= a && top <= d && bottom >= b)) continue;
+
+      positions.push(box);
+      names.add(label.name);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = "#f8fbfd";
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = "round";
+      ctx.strokeText(label.name, 0, 0);
+      ctx.fillStyle = place ? "#455d70" : "#53687b";
+      ctx.fillText(label.name, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
 }

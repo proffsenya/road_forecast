@@ -1,4 +1,5 @@
-import { basePadding, demoBounds, demoView, drawCaptions, landColor, makeBasemap } from "./basemap";
+import { landColor, moscowBounds, onScreen, project } from "./basemap";
+import type { MapTransform, MoscowBasemap } from "./basemap";
 import { band, routeColors, score } from "../format";
 
 import type { ForecastFeature, Point } from "../types";
@@ -15,27 +16,24 @@ function pointDistance(x: number, y: number, start: Point, end: Point) {
   return Math.hypot(firstX + part * dx - x, firstY + part * dy - y);
 }
 
-function projection(network: ForecastFeature[], demo: boolean): (point: Point) => Point {
-  if (demo || network.length === 0) {
-    const [west, south, east, north] = demoBounds;
-    return ([lon, lat]) => [(lon - west) / (east - west) * demoView[0], (north - lat) / (north - south) * demoView[1]];
+function mapFrame(network: ForecastFeature[]) {
+  const points = network.flatMap((feature) => feature.geometry.coordinates);
+  if (!points.length) {
+    const [west, south, east, north] = moscowBounds;
+    points.push([west, south], [east, north]);
   }
-  let west = Infinity;
-  let east = -Infinity;
-  let south = Infinity;
-  let north = -Infinity;
-  for (const feature of network) {
-    for (const [lon, lat] of feature.geometry.coordinates) {
-      west = Math.min(west, lon);
-      east = Math.max(east, lon);
-      south = Math.min(south, lat);
-      north = Math.max(north, lat);
-    }
+  let left = Infinity;
+  let right = -Infinity;
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const point of points) {
+    const [x, y] = project(point);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
   }
-  const middleLat = (north + south) / 2;
-  const cosine = Math.cos(middleLat * Math.PI / 180);
-  const scale = Math.min(855 / Math.max((east - west) * cosine, 1e-8), 390 / Math.max(north - south, 1e-8));
-  return ([lon, lat]) => [470 + (lon - (west + east) / 2) * cosine * scale, 280 + (middleLat - lat) * scale];
+  return { center: [(left + right) / 2, (top + bottom) / 2], width: right - left, height: bottom - top };
 }
 
 interface Route {
@@ -54,15 +52,14 @@ export class ForecastMap {
   private readonly context: CanvasRenderingContext2D;
   private readonly observer: ResizeObserver;
   private readonly lifetime = new AbortController();
-  private background: HTMLCanvasElement | null = null;
+  private background: MoscowBasemap | null = null;
   private features: ForecastFeature[] = [];
   private network: ForecastFeature[] = [];
-  private project = projection([], false);
+  private frame = mapFrame([]);
   private display: Route[] = [];
   private highlighted: string | null = null;
   private drag: Drag | null = null;
   private offset: Point = [0, 0];
-  private demo = false;
   private zoom = 1;
   private width = 0;
   private height = 0;
@@ -96,14 +93,18 @@ export class ForecastMap {
     this.cancel();
   }
 
-  setFeatures(features: ForecastFeature[], network: ForecastFeature[], highlighted: string | null, demo: boolean) {
-    if (network !== this.network || demo !== this.demo) {
+  setBasemap(background: MoscowBasemap | null) {
+    this.background = background;
+    this.draw();
+  }
+
+  setFeatures(features: ForecastFeature[], network: ForecastFeature[], highlighted: string | null) {
+    if (network !== this.network) {
       this.network = network;
-      this.project = projection(network, demo);
+      this.frame = mapFrame(network);
     }
     this.features = features;
     this.highlighted = highlighted;
-    this.demo = demo;
     this.draw();
   }
 
@@ -194,15 +195,20 @@ export class ForecastMap {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const scale = Math.min(width / 920, height / 431) * this.zoom;
-    const left = (width - demoView[0] * scale) / 2 + this.offset[0];
-    const top = (height - demoView[1] * scale) / 2 + this.offset[1];
+    const padding = Math.min(48, width * .12, height * .12);
+    const scale = Math.min(
+      (width - padding * 2) / Math.max(.002, this.frame.width),
+      (height - padding * 2) / Math.max(.002, this.frame.height),
+    ) * this.zoom;
+    const transform: MapTransform = {
+      width, height, scale,
+      left: width / 2 - this.frame.center[0] * scale + this.offset[0],
+      top: height / 2 - this.frame.center[1] * scale + this.offset[1],
+    };
     ctx.fillStyle = landColor;
     ctx.fillRect(0, 0, width, height);
-    if (this.demo) {
-      this.background ??= makeBasemap();
-      ctx.drawImage(this.background, left, top - basePadding * scale, demoView[0] * scale, (demoView[1] + 2 * basePadding) * scale);
-      drawCaptions(ctx, left, top, scale, width, height);
+    if (this.background) {
+      this.background.draw(ctx, transform, this.zoom);
     } else {
       ctx.strokeStyle = "#dce6ee";
       for (let x = 0; x < width; x += 28) {
@@ -216,7 +222,7 @@ export class ForecastMap {
     const previous: Route[] = [];
     let selected: Route | null = null;
     for (const feature of this.features) {
-      const points = feature.geometry.coordinates.map(this.project).map(([x, y]): Point => [left + x * scale, top + y * scale]);
+      const points = feature.geometry.coordinates.map((point) => onScreen(project(point), transform));
       const route = { points, feature };
       if (this.highlighted === feature.properties.segment_id) selected = route;
       else previous.push(route);
