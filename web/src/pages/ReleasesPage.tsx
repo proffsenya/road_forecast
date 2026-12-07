@@ -13,16 +13,15 @@ export function ReleasesPage({ releases, active, onRelease, onImported }: {
     <section>
       <div className="heading">
         <div>
-          <p className="context"><Icon name="stack" /> Срезы данных</p>
           <h1>Выпуски прогноза</h1>
-          <p className="intro">Даты расчёта, версии сети и источники каждого выпуска.</p>
+          <p className="intro">Время выпуска указано по Москве</p>
         </div>
         {onImported && <ImportSnapshot onImported={onImported} />}
       </div>
-      <div className="card eval-card release-list">
-        <div className="card-heading"><div><h2>Журнал расчётов</h2><p>Время выпуска указано по Москве</p></div></div>
-        {releases.length === 0 ? <p className="empty">В журнале пока нет выпусков.</p> : <div className="table-scroll">
-          <table className="table">
+      <div className="data-sheet release-list">
+        {releases.length === 0 ? <p className="empty">В журнале пока нет выпусков.</p> : (
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Журнал выпусков">
+          <table className="table journal-table">
             <thead>
               <tr>
                 <th scope="col">Выпуск</th>
@@ -35,11 +34,11 @@ export function ReleasesPage({ releases, active, onRelease, onImported }: {
             </thead>
             <tbody>
               {releases.map((item) => (
-                <tr key={item.id}>
+                <tr key={item.id} className={active === item.id ? "current-release" : undefined}>
                   <th scope="row">
-                    {wholeDate(item.issued_at)} · {clock(item.issued_at)}
-                    <small>{item.id}{active === item.id && " · выбран"}</small>
-                    <small>{releaseModes[item.mode]}</small>
+                    <span className="journal-time">{wholeDate(item.issued_at)} · {clock(item.issued_at)}</span>
+                    <small>{item.id}</small>
+                    <small>{releaseModes[item.mode]}{active === item.id && " · открыт"}</small>
                   </th>
                   <td>{shortDate(item.target_dates[0])} – {shortDate(item.target_dates[item.target_dates.length - 1])}</td>
                   <td>{item.network_version}<small>{item.dataset}</small></td>
@@ -50,7 +49,8 @@ export function ReleasesPage({ releases, active, onRelease, onImported }: {
               ))}
             </tbody>
           </table>
-        </div>}
+          </div>
+        )}
       </div>
     </section>
   );
