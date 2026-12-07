@@ -12,20 +12,25 @@ from .preparation import days_between, prepare_history
 FIRST_DAY = date(2026, 5, 1)
 RELEASE_DAY = date(2026, 12, 7)
 CELLS = ("west", "center", "east")
-# Display coordinates for the bundled schematic. WGS84 coordinates are approximate.
-BOUNDS = (37.503, 55.710, 37.678, 55.775)
-VIEW = (940, 560)
-
-
-def to_coordinates(points):
-    west, south, east, north = BOUNDS
-    width, height = VIEW
-    return tuple((west + x / width * (east - west), north - y / height * (north - south)) for x, y in points)
+NETWORK_VERSION = "msk-osm-2026.12.06"
 
 
 def demo_segments():
-    params = json.loads((Path(__file__).parent / "assets" / "segments.json").read_text())
-    return tuple(Segment(*row[:-1], to_coordinates(row[-1])) for row in params)
+    path = Path(__file__).parent / "assets" / "segments.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    segments = []
+    for row in rows:
+        row.pop("osm_way_ids")
+        row["coordinates"] = tuple(map(tuple, row["coordinates"]))
+        segments.append(Segment(**row))
+    return tuple(segments)
+
+
+def demo_event_point(segment):
+    index = len(segment.coordinates) // 2
+    start_lon, start_lat = segment.coordinates[index - 1]
+    end_lon, end_lat = segment.coordinates[index]
+    return (start_lon + end_lon) / 2, (start_lat + end_lat) / 2
 
 
 @lru_cache(maxsize=4_096)
@@ -85,7 +90,7 @@ def history_inputs(segments):
     rates = {"arterial": 0.0060, "collector": 0.0027, "local": 0.0010}
     weather_effect = {"clear": 1, "rain": 1.59, "fog": 1.94, "snow": 2.31}
     time_effect = {"day": 1, "evening": 1.35, "night": 0.54}
-    locations = {segment.id: segment.coordinates[1] for segment in segments}
+    locations = {segment.id: demo_event_point(segment) for segment in segments}
     events, coverage = [], {}
     for day in days_between(FIRST_DAY, RELEASE_DAY - timedelta(days=2)):
         for segment in segments:
@@ -116,7 +121,7 @@ def demo_snapshots():
         }
         history = prepare_history(segments, events, coverage, training_weather, cutoff, issued_at)
         yield Snapshot(
-            "moscow-demo-1", "msk-demo-2026.12", issued_at, 1, FIRST_DAY, cutoff, history,
+            "moscow-demo-2", NETWORK_VERSION, issued_at, 1, FIRST_DAY, cutoff, history,
             segments, tuple(run for run in archive if run.available_at <= issued_at),
             "demo", "Москва",
         )

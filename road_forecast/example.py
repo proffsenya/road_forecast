@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from .demo import RELEASE_DAY, demo_segments, forecast_day
+from .demo import NETWORK_VERSION, RELEASE_DAY, demo_event_point, demo_segments, forecast_day
 from .domain import at_hour
 from .preparation import days_between
 
@@ -27,8 +27,8 @@ def snapshot_example():
         ]
 
     return {
-        "dataset": "snapshot-example-1",
-        "network_version": "msk-example-1",
+        "dataset": "snapshot-example-2",
+        "network_version": NETWORK_VERSION,
         "place": "Москва",
         "synthetic": True,
         "revision": 1,
@@ -49,7 +49,7 @@ def snapshot_example():
                 "id": f"EXAMPLE-{index + 1}",
                 "occurred_at": at_hour(first + timedelta(days=index * 3), 18).isoformat(),
                 "available_at": at_hour(first + timedelta(days=index * 3 + 2), 4).isoformat(),
-                "coordinates": segment.coordinates[1],
+                "coordinates": demo_event_point(segment),
                 "injuries": True,
             }
             for index, segment in enumerate(segments)

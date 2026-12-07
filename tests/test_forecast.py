@@ -7,7 +7,7 @@ from http import HTTPStatus
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from road_forecast.demo import demo_snapshots
+from road_forecast.demo import demo_event_point, demo_snapshots
 from road_forecast.domain import Event, Weather, WeatherRun, at_hour
 from road_forecast.catalog import ForecastData
 from road_forecast.http import MAX_SNAPSHOT_BYTES, create_handler
@@ -91,6 +91,29 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual(len(all_entries), 16 * 7)
         self.assertEqual(self.request("/api/forecast?model=unknown")[0], HTTPStatus.BAD_REQUEST)
         self.assertEqual(self.request("/api/forecast?release=missing")[0], HTTPStatus.NOT_FOUND)
+
+    def test_demo_segments_follow_the_bundled_roads(self):
+        root = Path(__file__).resolve().parents[1]
+        asset = root / "road_forecast" / "assets" / "segments.json"
+        basemap = root / "web" / "public" / "maps" / "moscow.json"
+        roads = {
+            way_id: list(map(tuple, points))
+            for way_id, _, _, points in json.loads(basemap.read_text(encoding="utf-8"))["roads"]
+        }
+        source_ways = {
+            row["id"]: row["osm_way_ids"] for row in json.loads(asset.read_text(encoding="utf-8"))
+        }
+        segments = self.snapshots[-1].segments
+        for segment in segments:
+            with self.subTest(segment=segment.id):
+                road_edges = set()
+                for way_id in source_ways[segment.id]:
+                    points = roads[way_id]
+                    road_edges.update(frozenset(pair) for pair in zip(points, points[1:]))
+                coordinates = segment.coordinates
+                for pair in zip(coordinates, coordinates[1:]):
+                    self.assertIn(frozenset(pair), road_edges)
+                self.assertEqual(nearest_segment(demo_event_point(segment), segments), segment.id)
 
     def test_static_frontend_routes_and_api_without_build(self):
         with TemporaryDirectory() as directory:
