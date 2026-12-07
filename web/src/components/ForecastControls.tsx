@@ -42,7 +42,7 @@ export function ReleaseActions({ releases, release, date, model, onRelease }: Re
   return (
     <div className="heading-actions">
       <label className="select-shell release-select">
-        <Icon name="calendar" />
+        <span className="field-prefix" aria-hidden="true">Выпуск</span>
         <span className="sr-only">Выпуск прогноза</span>
         <select value={release.id} onChange={(event) => onRelease(event.currentTarget.value)}>
           {releases.map((item) => (
@@ -94,7 +94,7 @@ interface ForecastControlsProps {
 
 export function ForecastControls({ dates, date, model, onDate, onModel }: ForecastControlsProps) {
   return (
-    <div className="toolbar card">
+    <div className="toolbar">
       <div className="date-group">
         <span className="toolbar-label">Дата прогноза</span>
         <div className="date-controls" role="group" aria-label="Целевые сутки">
@@ -108,7 +108,6 @@ export function ForecastControls({ dates, date, model, onDate, onModel }: Foreca
       <div className="model-group">
         <span className="toolbar-label">Модель</span>
         <label className="select-shell">
-          <Icon name="layers" />
           <span className="sr-only">Модель прогноза</span>
           <select
             value={model}

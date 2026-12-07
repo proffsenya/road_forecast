@@ -3,7 +3,6 @@ import { useRef } from "react";
 import { band, number, reasons, roadClasses, score, shortDate, statuses } from "../format";
 import type { ForecastFeature, Segment } from "../types";
 import { Icon } from "./Icon";
-import type { IconName } from "./Icon";
 
 export type SegmentFilter = "all" | "high" | "issues";
 
@@ -34,26 +33,6 @@ export function filterRoutes(features: ForecastFeature[], filter: SegmentFilter,
   ));
 }
 
-interface MetricProps {
-  title: string;
-  icon: IconName;
-  kind: string;
-  value: string;
-  unit?: string;
-}
-
-function Metric({ title, icon, kind, value, unit }: MetricProps) {
-  return (
-    <div className="metric card">
-      <Icon name={icon} className={`metric-icon metric-${kind}`} />
-      <div>
-        <p className="metric-label">{title}</p>
-        <strong className="metric-value">{value} {unit && <small>{unit}</small>}</strong>
-      </div>
-    </div>
-  );
-}
-
 export function ForecastMetrics({ features }: { features: ForecastFeature[] }) {
   const estimates = features.flatMap(({ properties }) =>
     properties.expected_crashes === null ? [] : [properties.expected_crashes]
@@ -62,11 +41,11 @@ export function ForecastMetrics({ features }: { features: ForecastFeature[] }) {
   const high = estimates.filter((value) => band(value) === "high").length;
 
   return (
-    <div className="metrics" aria-label="Сводка за выбранные сутки">
-      <Metric title="ДТП с пострадавшими" icon="activity" kind="total" value={estimates.length ? score(total) : "—"} unit="ожидаемо" />
-      <Metric title="Приоритетные участки" icon="flag" kind="priority" value={number(high, 0)} />
-      <Metric title="Участки с оценкой" icon="check" kind="coverage" value={number(estimates.length, 0)} unit={`из ${features.length}`} />
-    </div>
+    <dl className="metrics" aria-label="Сводка за выбранные сутки">
+      <div><dt>Ожидаемо ДТП</dt><dd>{estimates.length ? score(total) : "—"}</dd></div>
+      <div><dt>Приоритетных участков</dt><dd>{number(high, 0)}</dd></div>
+      <div><dt>Участков с оценкой</dt><dd>{number(estimates.length, 0)} <small>из {features.length}</small></dd></div>
+    </dl>
   );
 }
 
@@ -84,9 +63,9 @@ export function SegmentRanking({ features, activeSegment, filter, query, onQuery
   const list = useRef<HTMLDivElement>(null);
 
   return (
-    <aside className="card ranking-card" aria-labelledby="ranking-heading">
+    <aside className="ranking-card" aria-labelledby="ranking-heading">
       <div className="card-heading ranking-header">
-        <div><h2 id="ranking-heading">Участки</h2><p>По ожидаемому числу ДТП</p></div>
+        <h2 id="ranking-heading">Участки</h2>
         <span className="count" aria-live="polite" aria-label={`Найдено участков: ${features.length}`}>{features.length}</span>
       </div>
       <label className="ranking-search">
@@ -110,6 +89,7 @@ export function SegmentRanking({ features, activeSegment, filter, query, onQuery
           </button>
         ))}
       </div>
+      <div className="ranking-columns" aria-hidden="true"><span>По убыванию прогноза</span><span>ДТП / сут.</span></div>
       <div className="ranking-list" ref={list}>
         {features.length === 0 && <p className="empty">{query.trim() ? "Ничего не найдено. Проверь запрос и фильтр." : "На выбранную дату участков с таким фильтром нет."}</p>}
         {features.map(({ id, properties: item }) => {
@@ -121,17 +101,17 @@ export function SegmentRanking({ features, activeSegment, filter, query, onQuery
               aria-pressed={activeSegment === item.segment_id}
               onClick={() => onSelect(item.segment_id)}
             >
-              <i className={`route-dot ${category}`} aria-hidden="true" />
               <span>
                 <strong>{item.name}</strong>
                 <small>{item.description || item.district}{item.status !== "ok" && ` · ${statuses[item.status]}`}</small>
               </span>
-              <span className={`route-score ${category}`}>{score(item.expected_crashes)}</span>
+              <span className="route-score">
+                <i className={`route-dot ${category}`} aria-hidden="true" />{score(item.expected_crashes)}
+              </span>
             </button>
           );
         })}
       </div>
-      <div className="ranking-footer"><Icon name="info" />Значения в ДТП на участок за сутки</div>
     </aside>
   );
 }
@@ -145,19 +125,18 @@ export function SegmentDetails({ history, date, onDate }: {
   const max = Math.max(0, ...history.map((record) => record.expected_crashes ?? 0));
 
   return (
-    <section className="card segment-card" aria-label="Детали выбранного участка">
+    <section className="segment-card" aria-label="Детали выбранного участка">
       {item ? <>
         <div className="segment-top">
           <div><h2>{item.name}</h2><p>{item.description || item.district}</p></div>
-          <span className="tag">{item.segment_id}</span>
+          <span className="segment-id">{item.segment_id}</span>
         </div>
         <div className="segment-meta">
-          <span className={`tag ${item.status}`}>{statuses[item.status]}</span>
-          <span className="tag">{roadClasses[item.road_class] ?? item.road_class}</span>
-          {item.length_km !== null && <span className="tag">{number(item.length_km)} км</span>}
-          <span className="tag">Погода · {item.weather_hours}/24 ч</span>
-          {item.temperature !== null && <span className="tag">{number(item.temperature, 1)} °C в среднем</span>}
-          {item.precipitation !== null && <span className="tag">{number(item.precipitation, 1)} мм осадков</span>}
+          <strong className={`data-status ${item.status}`}>{statuses[item.status]}</strong>
+          <span>{roadClasses[item.road_class] ?? item.road_class}{item.length_km !== null && ` · ${number(item.length_km)} км`}</span>
+          <span>Метеоданные {item.weather_hours}/24 ч</span>
+          {item.temperature !== null && <span>{number(item.temperature, 1)} °C в среднем</span>}
+          {item.precipitation !== null && <span>{number(item.precipitation, 1)} мм осадков</span>}
         </div>
         <div className="segment-chart-heading">
           <h3>Прогноз на семь суток</h3><span>ДТП на участок за сутки</span>

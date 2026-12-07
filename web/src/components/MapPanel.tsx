@@ -37,12 +37,9 @@ export function MapPanel({ subtitle, features, network, activeSegment, demo, onS
   }, [features, network, activeSegment, demo, onSelect]);
 
   return (
-    <section className="card map-card" aria-labelledby="map-heading">
-      <div className="card-heading">
-        <div><h2 id="map-heading">Дорожная сеть</h2><p>{subtitle}</p></div>
-        <button className="button button-quiet" title="Вернуть исходный вид" onClick={() => view.current?.reset()}>
-          <Icon name="locate" /><span>Исходный вид</span>
-        </button>
+    <section className="map-card" aria-labelledby="map-heading">
+      <div className="card-heading map-heading">
+        <h2 id="map-heading">Дорожная сеть</h2><p>{subtitle}</p>
       </div>
       <div className="map-wrap">
         <canvas ref={canvas} aria-label="Схема дорожных участков. Для выбора с клавиатуры используйте список участков рядом." />
@@ -53,14 +50,19 @@ export function MapPanel({ subtitle, features, network, activeSegment, demo, onS
           <button aria-label="Отдалить" title="Отдалить" disabled={zoomOutDisabled} onClick={() => view.current?.changeZoom(1 / 1.3)}>
             <Icon name="minus" />
           </button>
+          <button aria-label="Исходный вид" title="Исходный вид" onClick={() => view.current?.reset()}>
+            <Icon name="locate" />
+          </button>
         </div>
-        <div className="map-legend">
+      </div>
+      <div className="map-foot">
+        <div className="map-legend" aria-label="Легенда карты, ДТП на участок за сутки">
           <span><i className="legend-stroke high" />≥ 0,20</span>
           <span><i className="legend-stroke medium" />0,08–0,19</span>
           <span><i className="legend-stroke low" />&lt; 0,08</span>
           <span><i className="legend-stroke unavailable" />Нет оценки</span>
         </div>
-        <span className="map-source">{demo ? "Схема · масштаб условный" : "Геометрия входного снимка"}</span>
+        <span className="map-source">{demo ? "Схематическая карта" : "Геометрия входного снимка"}</span>
       </div>
     </section>
   );

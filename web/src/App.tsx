@@ -10,9 +10,9 @@ import { ReleasesPage } from "./pages/ReleasesPage";
 import type { Coverage, Model, Release, ReleaseCatalog, ReleaseMode } from "./types";
 
 const sections = [
-  { page: "map", icon: "map", label: "Карта прогноза" },
-  { page: "models", icon: "chart", label: "Сравнение моделей" },
-  { page: "releases", icon: "stack", label: "Выпуски" },
+  { page: "map", label: "Карта прогноза" },
+  { page: "models", label: "Сравнение моделей" },
+  { page: "releases", label: "Выпуски" },
 ] as const;
 
 type Page = typeof sections[number]["page"];
@@ -33,16 +33,16 @@ function Header({ page, mode }: { page: Page; mode?: ReleaseMode }) {
       <div className="topbar-inner">
         <a className="brand" href="#map" aria-label="ИГИС БДД, карта прогноза">
           <Icon name="brand" className="brand-mark" />
-          <span><b>ИГИС БДД</b><small>Дорожная безопасность</small></span>
+          <b>ИГИС БДД</b>
         </a>
         <nav className="navigation" aria-label="Разделы">
           {sections.map((item) => (
             <a href={`#${item.page}`} key={item.page} aria-current={page === item.page ? "page" : undefined}>
-              <Icon name={item.icon} />{item.label}
+              {item.label}
             </a>
           ))}
         </nav>
-        {mode && <span className="mode"><span className="mode-dot" />{releaseModes[mode]}</span>}
+        {mode && <span className="mode">{releaseModes[mode]}</span>}
       </div>
     </header>
   );

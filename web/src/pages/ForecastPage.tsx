@@ -4,7 +4,6 @@ import { apiPath, useApi } from "../api";
 import { ForecastControls, ReleaseActions } from "../components/ForecastControls";
 import { ForecastMetrics, SegmentDetails, SegmentRanking, filterRoutes } from "../components/ForecastDetails";
 import type { SegmentFilter } from "../components/ForecastDetails";
-import { Icon } from "../components/Icon";
 import { MapPanel } from "../components/MapPanel";
 import { RequestNotice } from "../components/RequestNotice";
 import { shortDate } from "../format";
@@ -31,11 +30,10 @@ export function ForecastPage({ hidden, release, releases, model, onModel, onRele
 
   return (
     <section hidden={hidden}>
-      <div className="heading">
+      <div className="heading forecast-heading">
         <div>
-          <p className="context"><Icon name="pin" /><span>{release.place}</span><span className="slash">/</span> Модуль № 3</p>
           <h1>Прогноз аварийности</h1>
-          <p className="intro">Ожидаемое число ДТП с пострадавшими по дорожным участкам.</p>
+          <p className="intro">{release.place} <span aria-hidden="true">/</span> ДТП с пострадавшими</p>
         </div>
         <ReleaseActions
           releases={releases} release={release} date={date} model={model}
@@ -74,19 +72,16 @@ function ForecastView({ release, date, model, onModel, onDate }: Pick<ForecastPa
     onDate(nextDate);
   }
 
-
   return (
     <>
-      <ForecastControls dates={release.target_dates} date={date} model={model} onDate={onDate} onModel={onModel} />
+      <div className="forecast-workspace">
+        <ForecastControls dates={release.target_dates} date={date} model={model} onDate={onDate} onModel={onModel} />
+        {request.status === "loading" && <RequestNotice />}
+        {request.status === "error" && <RequestNotice message={request.message} onRetry={request.retry} />}
 
-      {request.status === "loading" && <RequestNotice />}
-      {request.status === "error" && <RequestNotice message={request.message} onRetry={request.retry} />}
-
-      <div hidden={request.status !== "ready"}>
-        <ForecastMetrics features={current} />
-        <div className="map-grid">
+        <div className="map-grid" hidden={request.status !== "ready"}>
           <MapPanel
-            subtitle={`${release.place} · ${shortDate(date)} · ${model.toUpperCase()}`}
+            subtitle={`${shortDate(date)} / ${model.toUpperCase()}`}
             features={filtered} network={current} activeSegment={active} demo={release.mode === "demo"} onSelect={setSelected}
           />
           <SegmentRanking
@@ -94,13 +89,16 @@ function ForecastView({ release, date, model, onModel, onDate }: Pick<ForecastPa
             onQuery={setQuery} onFilter={setFilter} onSelect={setSelected}
           />
         </div>
+        {request.status === "ready" && <ForecastMetrics features={current} />}
+      </div>
+      {request.status === "ready" && <>
         <SegmentDetails history={history} date={date} onDate={selectChartDate} />
         <footer className="footer">
           <span>Сеть · {release.network_version}</span>
           <span>История ДТП по {shortDate(release.history_through)}</span>
           <span>Метеовыпуск · {release.weather_run || "отсутствует"}</span>
         </footer>
-      </div>
+      </>}
     </>
   );
 }
