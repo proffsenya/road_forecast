@@ -1,0 +1,145 @@
+import { useRef } from "react";
+
+import { band, number, reasons, roadClasses, score, shortDate, statuses } from "../format";
+import type { ForecastFeature, Segment } from "../types";
+import { Icon } from "./Icon";
+import type { IconName } from "./Icon";
+
+export type SegmentFilter = "all" | "high" | "issues";
+
+const filters: Record<SegmentFilter, string> = {
+  all: "Все",
+  high: "Приоритетные",
+  issues: "С замечаниями",
+};
+
+export function filterRoutes(features: ForecastFeature[], filter: SegmentFilter) {
+  return features.filter(({ properties }) => {
+    if (filter === "high") return band(properties.expected_crashes) === "high";
+    if (filter === "issues") return properties.status !== "ok";
+    return true;
+  }).sort((one, two) => (
+    (two.properties.expected_crashes ?? -1) - (one.properties.expected_crashes ?? -1)
+    || one.properties.name.localeCompare(two.properties.name, "ru")
+  ));
+}
+
+interface MetricProps {
+  title: string;
+  icon: IconName;
+  kind: string;
+  value: string;
+  unit?: string;
+}
+
+function Metric({ title, icon, kind, value, unit }: MetricProps) {
+  return (
+    <div className="metric card">
+      <Icon name={icon} className={`metric-icon metric-${kind}`} />
+      <div>
+        <p className="metric-label">{title}</p>
+        <strong className="metric-value">{value} {unit && <small>{unit}</small>}</strong>
+      </div>
+    </div>
+  );
+}
+
+export function ForecastMetrics({ features }: { features: ForecastFeature[] }) {
+  const estimates = features.flatMap(({ properties }) =>
+    properties.expected_crashes === null ? [] : [properties.expected_crashes]
+  );
+  const total = estimates.reduce((sum, value) => sum + value, 0);
+  const high = estimates.filter((value) => band(value) === "high").length;
+
+  return (
+    <div className="metrics" aria-label="Сводка за выбранные сутки">
+      <Metric title="ДТП с пострадавшими" icon="activity" kind="total" value={estimates.length ? score(total) : "—"} unit="ожидаемо" />
+      <Metric title="Приоритетные участки" icon="flag" kind="priority" value={number(high, 0)} />
+      <Metric title="Участки с оценкой" icon="check" kind="coverage" value={number(estimates.length, 0)} unit={`из ${features.length}`} />
+    </div>
+  );
+}
+
+interface RankingProps {
+  features: ForecastFeature[];
+  activeSegment: string | null;
+  filter: SegmentFilter;
+  onFilter: (filter: SegmentFilter) => void;
+  onSelect: (segment: string) => void;
+}
+
+export function SegmentRanking({ features, activeSegment, filter, onFilter, onSelect }: RankingProps) {
+  const list = useRef<HTMLDivElement>(null);
+
+  return (
+    <aside className="card ranking-card" aria-labelledby="ranking-heading">
+      <div className="card-heading ranking-header">
+        <div><h2 id="ranking-heading">Участки</h2><p>По ожидаемому числу ДТП</p></div>
+        <span className="count">{features.length}</span>
+      </div>
+      <div className="ranking-controls" role="group" aria-label="Фильтр участков">
+        {(["all", "high", "issues"] as const).map((value) => (
+          <button key={value} aria-pressed={filter === value} onClick={() => {
+            if (list.current) list.current.scrollTop = 0;
+            onFilter(value);
+          }}>
+            {filters[value]}
+          </button>
+        ))}
+      </div>
+      <div className="ranking-list" ref={list}>
+        {features.length === 0 && <p className="empty">На выбранную дату участков с таким фильтром нет.</p>}
+        {features.map(({ id, properties: item }) => {
+          const category = band(item.expected_crashes);
+          return (
+            <button
+              className="ranking-item"
+              key={id}
+              aria-pressed={activeSegment === item.segment_id}
+              onClick={() => onSelect(item.segment_id)}
+            >
+              <i className={`route-dot ${category}`} aria-hidden="true" />
+              <span>
+                <strong>{item.name}</strong>
+                <small>{item.description || item.district}{item.status !== "ok" && ` · ${statuses[item.status]}`}</small>
+              </span>
+              <span className={`route-score ${category}`}>{score(item.expected_crashes)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="ranking-footer"><Icon name="info" />Значения в ДТП на участок за сутки</div>
+    </aside>
+  );
+}
+
+export function SegmentDetails({ history, date }: { history: Segment[]; date: string }) {
+  const item = history.find((record) => record.date === date);
+
+  return (
+    <section className="card segment-card" aria-label="Детали выбранного участка">
+      {item ? <>
+        <div className="segment-top">
+          <div><h2>{item.name}</h2><p>{item.description || item.district}</p></div>
+          <span className="tag">{item.segment_id}</span>
+        </div>
+        <div className="segment-meta">
+          <span className={`tag ${item.status}`}>{statuses[item.status]}</span>
+          <span className="tag">{roadClasses[item.road_class] ?? item.road_class}</span>
+          {item.length_km !== null && <span className="tag">{number(item.length_km)} км</span>}
+          <span className="tag">Погода · {item.weather_hours}/24 ч</span>
+          {item.temperature !== null && <span className="tag">{number(item.temperature, 1)} °C в среднем</span>}
+          {item.precipitation !== null && <span className="tag">{number(item.precipitation, 1)} мм осадков</span>}
+        </div>
+        <div className="segment-days" aria-label="Прогноз для участка на семь суток">
+          {history.map((record) => (
+            <div className={`segment-day${record.date === date ? " current" : ""}`} title={statuses[record.status]} key={record.date}>
+              <span>{shortDate(record.date)}</span><strong>{score(record.expected_crashes)}</strong>
+            </div>
+          ))}
+        </div>
+        {item.reason && <p className="segment-issue">{reasons[item.reason] ?? statuses[item.status]}</p>}
+      </> : <p className="empty">Выберите участок на карте или в списке.</p>}
+    </section>
+  );
+}
