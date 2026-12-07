@@ -53,6 +53,14 @@ function ForecastView({ release, model, onModel }: Pick<ForecastPageProps, "rele
     : filtered[0]?.properties.segment_id ?? null;
   const history = features.flatMap(({ properties }) => properties.segment_id === active ? [properties] : []);
 
+  function selectChartDate(nextDate: string) {
+    const selectedFeature = features.find(({ properties }) => properties.segment_id === active && properties.date === nextDate);
+    if (selectedFeature && !filterRoutes([selectedFeature], filter, "").length) setFilter("all");
+    setSelected(active);
+    setDate(nextDate);
+  }
+
+
   return (
     <>
       <ForecastControls dates={release.target_dates} date={date} model={model} onDate={setDate} onModel={onModel} />
@@ -72,7 +80,7 @@ function ForecastView({ release, model, onModel }: Pick<ForecastPageProps, "rele
             onQuery={setQuery} onFilter={setFilter} onSelect={setSelected}
           />
         </div>
-        <SegmentDetails history={history} date={date} />
+        <SegmentDetails history={history} date={date} onDate={selectChartDate} />
         <footer className="footer">
           <span>Сеть · {release.network_version}</span>
           <span>История ДТП по {shortDate(release.history_through)}</span>

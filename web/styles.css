@@ -139,8 +139,17 @@ h1 { font-size: clamp(30px, 3.5vw, 42px); font-weight: 690; letter-spacing: -.04
 .tag.ok { color: var(--accent); background: var(--mint); }
 .tag.partial { color: #825715; background: #f9f1e1; }
 .tag.invalid, .tag.stale { color: #9c3f31; background: #f8eae6; }
+.segment-chart-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; justify-content: space-between; margin: 2px 0 8px; }
+.segment-chart-heading h3 { font-size: 13px; font-weight: 650; }
+.segment-chart-heading span { font-size: 11px; color: var(--muted); }
 .segment-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
-.segment-day { min-width: 0; padding: 9px 10px; display: grid; gap: 6px; }
+.segment-day { border: 0; background: var(--card); min-width: 0; padding: 9px 5px; display: grid; grid-template-rows: auto 43px auto; gap: 5px; justify-items: center; }
+.segment-day:hover { background: var(--soft); }
+.segment-day:focus-visible { outline-offset: -3px; }
+.segment-bar-track { display: flex; width: 100%; max-width: 52px; height: 43px; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--border); }
+.segment-bar { display: block; width: 44%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--route-color); }
+.segment-bar.zero { opacity: .5; }
+.segment-bar.unavailable { min-height: 8px; background: repeating-linear-gradient(135deg,#cdd6db,#cdd6db 2px,transparent 2px,transparent 4px); border: 1px solid #cdd6db; }
 .segment-day + .segment-day { border-left: 1px solid var(--border); }
 .segment-day.current { background: #eff6f1; }
 .segment-day span { color: var(--muted); font-size: 11px; }
@@ -200,9 +209,9 @@ h1 { font-size: clamp(30px, 3.5vw, 42px); font-weight: 690; letter-spacing: -.04
   .map-grid, .evaluation-grid { grid-template-columns: 1fr; }
   .map-wrap { height: 340px; }
   .ranking-card { max-height: 390px; }
-  .segment-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .segment-day:nth-child(n+5) { border-top: 1px solid var(--border); }
-  .segment-day:nth-child(5) { border-left: 0; }
+  .segment-day { padding-inline: 2px; }
+  .segment-day span { font-size: 10px; }
+  .segment-day strong { font-size: 12px; }
 }
 @media (max-width: 415px) {
   .workspace, .topbar-inner { padding-left: 12px; padding-right: 12px; }

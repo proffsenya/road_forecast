@@ -20,8 +20,11 @@ function searchTokens(value: string) {
 export function filterRoutes(features: ForecastFeature[], filter: SegmentFilter, query: string) {
   const terms = searchTokens(query);
   return features.filter(({ properties }) => {
-    const searchable = [properties.name, properties.description, properties.district, properties.segment_id];
-    if (terms.length && !terms.every((term) => searchTokens(searchable.join(" ")).join(" ").includes(term))) return false;
+    if (terms.length) {
+      const values = [properties.name, properties.description, properties.district, properties.segment_id];
+      const searchable = searchTokens(values.join(" ")).join(" ");
+      if (!terms.every((term) => searchable.includes(term))) return false;
+    }
     if (filter === "high") return band(properties.expected_crashes) === "high";
     if (filter === "issues") return properties.status !== "ok";
     return true;
@@ -133,8 +136,13 @@ export function SegmentRanking({ features, activeSegment, filter, query, onQuery
   );
 }
 
-export function SegmentDetails({ history, date }: { history: Segment[]; date: string }) {
+export function SegmentDetails({ history, date, onDate }: {
+  history: Segment[];
+  date: string;
+  onDate: (date: string) => void;
+}) {
   const item = history.find((record) => record.date === date);
+  const max = Math.max(0, ...history.map((record) => record.expected_crashes ?? 0));
 
   return (
     <section className="card segment-card" aria-label="Детали выбранного участка">
@@ -151,12 +159,33 @@ export function SegmentDetails({ history, date }: { history: Segment[]; date: st
           {item.temperature !== null && <span className="tag">{number(item.temperature, 1)} °C в среднем</span>}
           {item.precipitation !== null && <span className="tag">{number(item.precipitation, 1)} мм осадков</span>}
         </div>
-        <div className="segment-days" aria-label="Прогноз для участка на семь суток">
-          {history.map((record) => (
-            <div className={`segment-day${record.date === date ? " current" : ""}`} title={statuses[record.status]} key={record.date}>
-              <span>{shortDate(record.date)}</span><strong>{score(record.expected_crashes)}</strong>
-            </div>
-          ))}
+        <div className="segment-chart-heading">
+          <h3>Прогноз на семь суток</h3><span>ДТП на участок за сутки</span>
+        </div>
+        <div className="segment-days" role="group" aria-label="Прогноз для участка на семь суток">
+          {history.map((record) => {
+            const value = record.expected_crashes;
+            const height = value !== null && max > 0 ? (value / max) * 100 : 0;
+            const label = value === null ? "нет оценки" : score(value);
+            return (
+              <button
+                key={record.date} type="button"
+                className={`segment-day${record.date === date ? " current" : ""}`}
+                aria-label={`${shortDate(record.date)} · ${label} · ${statuses[record.status]}`}
+                aria-pressed={record.date === date}
+                onClick={() => onDate(record.date)}
+              >
+                <strong>{score(value)}</strong>
+                <span className="segment-bar-track" aria-hidden="true">
+                  <span
+                    className={`segment-bar ${band(value)}${value === 0 ? " zero" : ""}`}
+                    style={{ height: `${height}%` }}
+                  />
+                </span>
+                <span>{shortDate(record.date)}</span>
+              </button>
+            );
+          })}
         </div>
         {item.reason && <p className="segment-issue">{reasons[item.reason] ?? statuses[item.status]}</p>}
       </> : <p className="empty">Выберите участок на карте или в списке.</p>}
