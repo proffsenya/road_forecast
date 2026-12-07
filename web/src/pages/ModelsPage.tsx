@@ -57,32 +57,39 @@ function ModelScores({ evaluation, release, coverage, onCoverage }: {
   }
 
   return (
-    <div className="data-sheet comparison-sheet">
-      <dl className="sheet-summary">
-        <div><dt>Проверочный период</dt><dd>{shortDate(evaluation.first_target)} — {wholeDate(evaluation.last_target)}</dd></div>
-        <div><dt>Обучение до</dt><dd>{wholeDate(evaluation.training_end)}</dd></div>
-        <div><dt>Данные</dt><dd>{release.mode === "local" ? "Локальная выборка" : "Синтетическая выборка"}</dd></div>
-      </dl>
-      <div className="ranking-controls evaluation-group" role="group" aria-label="Выборка для сравнения">
-        <button aria-pressed={coverage === "common"} onClick={() => onCoverage("common")}>Общая выборка</button>
-        <button aria-pressed={coverage === "full"} onClick={() => onCoverage("full")}>Полные метеоданные</button>
+    <div className="comparison-sheet">
+      <div className="comparison-controls">
+        <p className="comparison-period">
+          <span>Проверочный период</span>
+          <strong>{shortDate(evaluation.first_target)} — {wholeDate(evaluation.last_target)}</strong>
+        </p>
+        <div className="evaluation-group" role="group" aria-label="Выборка для сравнения">
+          <button aria-pressed={coverage === "common"} onClick={() => onCoverage("common")}>Общая выборка</button>
+          <button aria-pressed={coverage === "full"} onClick={() => onCoverage("full")}>Полные метеоданные</button>
+        </div>
       </div>
       <ModelDifference horizons={evaluation.horizons} coverage={coverage} />
-      <div className="table-scroll" tabIndex={0} role="region" aria-label="Таблица ошибок по моделям и горизонтам">
-        <table className="table comparison-table">
-          <thead>
-            <tr>
-              <th scope="col">Модель</th>
-              <th scope="col">Девианса</th>
-              <th scope="col">MAE</th>
-              <th scope="col">RMSE</th>
-              <th scope="col">Прогноз / факт</th>
-            </tr>
-          </thead>
-          {evaluation.horizons.map((horizon) => <HorizonRows key={horizon.lead} horizon={horizon} coverage={coverage} />)}
-        </table>
-      </div>
-      <p className="method-note">Меньшая пуассоновская девианса выделена для каждого горизонта. Одно наблюдение — один участок за сутки.</p>
+      <section className="data-sheet model-results" aria-labelledby="model-results-heading">
+        <div className="result-heading">
+          <h2 id="model-results-heading">Метрики по горизонтам</h2>
+          <p>Обучение до {wholeDate(evaluation.training_end)}</p>
+        </div>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Таблица ошибок по моделям и горизонтам">
+          <table className="table comparison-table">
+            <thead>
+              <tr>
+                <th scope="col">Модель</th>
+                <th scope="col">Девианса</th>
+                <th scope="col">MAE</th>
+                <th scope="col">RMSE</th>
+                <th scope="col">Прогноз / факт</th>
+              </tr>
+            </thead>
+            {evaluation.horizons.map((horizon) => <HorizonRows key={horizon.lead} horizon={horizon} coverage={coverage} />)}
+          </table>
+        </div>
+        <p className="method-note">Меньшая пуассоновская девианса выделена для каждого горизонта. Одно наблюдение — один участок за сутки.</p>
+      </section>
     </div>
   );
 }
@@ -95,7 +102,7 @@ export function ModelsPage({ release, coverage, onCoverage }: {
   const request = useApi<Evaluation>(apiPath("evaluation", { release: release.id }));
 
   return (
-    <section>
+    <section className="models-page">
       <div className="heading">
         <div>
           <h1>Сравнение моделей</h1>

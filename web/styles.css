@@ -352,16 +352,52 @@ h1 { font-size: clamp(28px, 3.1vw, 42px); line-height: 1.14; font-weight: 600; l
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; background: var(--paper); }
 .notice.error { color: var(--high); background: #fff0ee; }
 .data-sheet { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--panel-radius); overflow: hidden; }
-.sheet-summary { display: flex; flex-wrap: wrap; gap: 8px 0; padding: 10px 11px; border-bottom: 1px solid var(--rule); }
-.sheet-summary > div { min-width: 130px; padding: 0 20px 0 0; }
-.sheet-summary > div + div { border-left: 1px solid var(--rule); padding-left: 20px; }
-.sheet-summary dt { color: var(--muted); font-size: 12px; }
-.sheet-summary dd { font-weight: 700; margin-top: 2px; }
-.evaluation-group { padding-top: 3px; border-bottom: 1px solid var(--rule); }
-.difference { margin: 0; padding: 20px clamp(12px, 3vw, 32px) 15px; background: var(--panel); }
-.difference figcaption { margin-bottom: 17px; }
-.difference h2 { font-size: 24px; line-height: 1.12; letter-spacing: -.029em; }
-.difference figcaption p { margin-top: 5px; color: var(--muted); font-size: 13px; }
+.models-page { max-width: 1080px; margin-inline: auto; }
+.comparison-sheet { display: grid; gap: 16px; }
+.comparison-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+.comparison-period { display: grid; gap: 3px; }
+.comparison-period span, .result-heading p { color: var(--muted); font-size: 12px; }
+.comparison-period strong { font-size: 14px; font-weight: 600; }
+.evaluation-group { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #e9eef5; }
+.evaluation-group button {
+  padding: 6px 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.evaluation-group button:hover { background: var(--panel); }
+.evaluation-group button[aria-pressed="true"] {
+  background: var(--paper);
+  border-color: #d3dce8;
+  color: var(--signal);
+}
+.difference {
+  margin: 0;
+  padding: 19px clamp(13px, 2.7vw, 27px) 15px;
+  border: 1px solid var(--rule);
+  border-radius: var(--panel-radius);
+  background: var(--paper);
+}
+.difference figcaption { margin-bottom: 15px; }
+.difference h2, .result-heading h2 { font-size: 19px; line-height: 1.2; font-weight: 600; letter-spacing: -.025em; }
+.difference figcaption p { margin-top: 4px; color: var(--muted); font-size: 13px; }
+.result-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  padding: 14px 13px 10px;
+}
 .difference-chart { --stub: 92px; --readout: 83px; --gap: 10px; }
 .difference-axis, .difference-ticks {
   margin-left: calc(var(--stub) + var(--gap));
@@ -391,12 +427,12 @@ h1 { font-size: clamp(28px, 3.1vw, 42px); line-height: 1.14; font-weight: 600; l
   align-items: center;
   min-width: 0;
   height: 100%;
-  border-inline: 1px solid var(--faint-rule);
+  background: #f7f9fc;
 }
-.difference-track::before { content: ""; position: absolute; inset: 0 auto 0 50%; border-left: 1px solid #738690; }
+.difference-track::before { content: ""; position: absolute; inset: 0 auto 0 50%; border-left: 1px solid #a4b2c4; }
 .difference-bar { position: absolute; height: 12px; }
-.difference-bar.better { right: 50%; background: var(--low); }
-.difference-bar.worse { left: 50%; background: var(--high); }
+.difference-bar.better { right: 50%; background: var(--low); border-radius: 4px 0 0 4px; }
+.difference-bar.worse { left: 50%; background: #c76a60; border-radius: 0 4px 4px 0; }
 .difference-bar.equal { left: calc(50% - 1px); min-width: 2px; background: var(--unavailable); }
 .difference-value { text-align: right; font: 700 15px var(--sans); white-space: nowrap; }
 .difference-value.better { color: var(--low); }
@@ -479,10 +515,11 @@ h1 { font-size: clamp(28px, 3.1vw, 42px); line-height: 1.14; font-weight: 600; l
   .metrics dd { font-size: 13px; }
   .segment-top h2 { font-size: 20px; }
   .segment-day strong { font-size: 12px; }
-  .sheet-summary > div, .sheet-summary > div + div { padding: 0 14px 0 0; border-left: 0; }
 }
 @media (max-width: 390px) {
   .mode { font-size: 10px; }
+  .evaluation-group button { padding-inline: 7px; }
+  .difference-axis span:nth-child(2) { display: none; }
   .map-grid { --map-height: 294px; }
   .release-select .field-prefix { display: none; }
   .heading-actions .button, .heading-actions .select-shell { padding-inline: 8px; }
