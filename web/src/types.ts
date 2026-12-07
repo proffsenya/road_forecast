@@ -1,13 +1,14 @@
 export type Model = "m1" | "m2";
 export type Status = "ok" | "partial" | "stale" | "invalid";
 export type Coverage = "common" | "full";
+export type ReleaseMode = "demo" | "example" | "local";
 export type Point = [number, number];
 
 export interface Release {
   id: string;
   revision: number;
   issued_at: string;
-  mode: string;
+  mode: ReleaseMode;
   place: string;
   dataset: string;
   network_version: string;
@@ -15,6 +16,11 @@ export interface Release {
   weather_run: string | null;
   weather_available_at: string | null;
   target_dates: string[];
+}
+
+export interface ReleaseCatalog {
+  releases: Release[];
+  import_enabled: boolean;
 }
 
 export interface Segment {

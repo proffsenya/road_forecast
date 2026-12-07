@@ -56,7 +56,13 @@ function ModelScores({ evaluation, release, coverage, onCoverage }: {
   onCoverage: (value: Coverage) => void;
 }) {
   if (!evaluation.available) {
-    return <p className="notice">В этом выпуске отсутствует архив метеопрогнозов для проверки по отложенным датам.</p>;
+    return (
+      <p className="notice">
+        {release.mode === "example"
+          ? "В примере достаточно данных для расчёта выпуска. Для оценки качества нужны более длинная история ДТП и архив метеопрогнозов."
+          : "В этом выпуске недостаточно исторических данных и архивных метеопрогнозов для проверки на отложенных датах."}
+      </p>
+    );
   }
 
   return (
@@ -64,7 +70,7 @@ function ModelScores({ evaluation, release, coverage, onCoverage }: {
       <div className="card">
         <div className="card-heading">
           <div><h2>Проверочный период</h2><p>{wholeDate(evaluation.first_target)} — {wholeDate(evaluation.last_target)}</p></div>
-          <span className="tag">{release.mode === "demo" ? "Синтетическая выборка" : "Локальная выборка"}</span>
+          <span className="tag">{release.mode === "local" ? "Локальная выборка" : "Синтетическая выборка"}</span>
         </div>
         <p className="method-note">Обучение до {wholeDate(evaluation.training_end)} включительно. Меньшая пуассоновская девианса выделена цветом.</p>
       </div>
@@ -75,7 +81,7 @@ function ModelScores({ evaluation, release, coverage, onCoverage }: {
       <div className="evaluation-grid">
         {evaluation.horizons.map((item) => <HorizonCard key={item.lead} horizon={item} coverage={coverage} />)}
       </div>
-      {release.mode === "demo" && <p className="method-note">Показатели рассчитаны на синтетических ДТП и метеопрогнозах.</p>}
+      {release.mode !== "local" && <p className="method-note">Показатели рассчитаны на синтетических ДТП и метеопрогнозах.</p>}
     </>
   );
 }

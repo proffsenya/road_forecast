@@ -1,3 +1,5 @@
+import type { ReleaseMode } from "./types";
+
 const numberFormats = new Map<number, Intl.NumberFormat>();
 export function number(value: number | null | undefined, digits = 2) {
   if (value === null || value === undefined) return "—";
@@ -50,3 +52,9 @@ export function score(value: number | null) {
 }
 
 export const roadClasses: Record<string, string> = { arterial: "Магистраль", collector: "Районная улица", local: "Местная улица" };
+
+export const releaseModes: Record<ReleaseMode, string> = {
+  demo: "Демо-данные",
+  example: "Синтетический пример",
+  local: "Локальные данные",
+};

@@ -1,10 +1,12 @@
 import { Icon } from "../components/Icon";
-import { clock, shortDate, wholeDate } from "../format";
+import { ImportSnapshot } from "../components/ImportSnapshot";
+import { clock, releaseModes, shortDate, wholeDate } from "../format";
 import type { Release } from "../types";
 
-export function ReleasesPage({ releases, active, onRelease }: {
+export function ReleasesPage({ releases, active, onRelease, onImported }: {
   releases: Release[];
-  active: string;
+  active?: string;
+  onImported?: (release: Release) => void;
   onRelease: (value: string) => void;
 }) {
   return (
@@ -15,10 +17,11 @@ export function ReleasesPage({ releases, active, onRelease }: {
           <h1>Выпуски прогноза</h1>
           <p className="intro">Даты расчёта, версии сети и источники каждого выпуска.</p>
         </div>
+        {onImported && <ImportSnapshot onImported={onImported} />}
       </div>
       <div className="card eval-card release-list">
         <div className="card-heading"><div><h2>Журнал расчётов</h2><p>Время выпуска указано по Москве</p></div></div>
-        <div className="table-scroll">
+        {releases.length === 0 ? <p className="empty">В журнале пока нет выпусков.</p> : <div className="table-scroll">
           <table className="table">
             <thead>
               <tr>
@@ -36,6 +39,7 @@ export function ReleasesPage({ releases, active, onRelease }: {
                   <th scope="row">
                     {wholeDate(item.issued_at)} · {clock(item.issued_at)}
                     <small>{item.id}{active === item.id && " · выбран"}</small>
+                    <small>{releaseModes[item.mode]}</small>
                   </th>
                   <td>{shortDate(item.target_dates[0])} – {shortDate(item.target_dates[item.target_dates.length - 1])}</td>
                   <td>{item.network_version}<small>{item.dataset}</small></td>
@@ -46,7 +50,7 @@ export function ReleasesPage({ releases, active, onRelease }: {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
       </div>
     </section>
   );

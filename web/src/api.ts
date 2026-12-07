@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import type { Release } from "./types";
+
 type Resource<T> =
   | { status: "loading" }
   | { status: "error"; message: string }
@@ -40,4 +42,18 @@ export function useApi<T>(path: string) {
   }, [path, attempt]);
 
   return { ...current, retry: () => setAttempt((value) => value + 1) };
+}
+
+export async function importSnapshot(file: File): Promise<Release> {
+  const response = await fetch("/api/releases", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: file,
+  });
+  if (!response.ok) {
+    const problem: { error?: string } = await response.json().catch(() => ({}));
+    throw new Error(problem.error || "Не удалось добавить выпуск.");
+  }
+  const result: { release: Release } = await response.json();
+  return result.release;
 }
