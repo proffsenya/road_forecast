@@ -1,4 +1,4 @@
-import { demoBounds, demoView, makeBasemap } from "./basemap.js";
+import { basePadding, demoBounds, demoView, makeBasemap } from "./basemap.js";
 import { band, routeColors, score } from "./ui.js";
 
 const MAX_ZOOM = 3.4;
@@ -123,8 +123,10 @@ export class ForecastMap {
     const east = Math.max(...points.map(([lon]) => lon));
     const south = Math.min(...points.map(([, lat]) => lat));
     const north = Math.max(...points.map(([, lat]) => lat));
-    const scale = Math.min(855 / Math.max(east - west, 1e-8), 390 / Math.max(north - south, 1e-8));
-    return ([lon, lat]) => [470 + (lon - (west + east) / 2) * scale, 280 + ((north + south) / 2 - lat) * scale];
+    const middleLat = (north + south) / 2;
+    const cosine = Math.cos(middleLat * Math.PI / 180);
+    const scale = Math.min(855 / Math.max((east - west) * cosine, 1e-8), 390 / Math.max(north - south, 1e-8));
+    return ([lon, lat]) => [470 + (lon - (west + east) / 2) * cosine * scale, 280 + (middleLat - lat) * scale];
   }
 
   draw() {
@@ -148,7 +150,7 @@ export class ForecastMap {
     ctx.fillStyle = "#e8ecee";
     ctx.fillRect(0, 0, width, height);
     if (this.demo) {
-      ctx.drawImage(this.background, left, top, demoView[0] * scale, demoView[1] * scale);
+      ctx.drawImage(this.background, left, top - basePadding * scale, demoView[0] * scale, (demoView[1] + 2 * basePadding) * scale);
     } else {
       ctx.strokeStyle = "#dce4e7";
       for (let x = 0; x < width; x += 28) {

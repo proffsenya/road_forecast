@@ -1,6 +1,7 @@
 // Original schematic of central Moscow. Display geometry is intentionally simplified.
 export const demoBounds = [37.503, 55.710, 37.678, 55.775];
 export const demoView = [940, 560];
+export const basePadding = 145;
 
 const river = [
   [-42,158], [12,159], [61,198], [92,256], [122,276], [162,273], [190,243],
@@ -81,7 +82,9 @@ const neighborhoods = [
   [647,114,316,248,-0.34], [878,158,267,248,0.23], [117,394,356,265,-0.15],
   [364,388,229,198,-0.55], [581,359,214,167,0.55], [741,409,232,160,0.24],
   [913,390,242,240,0.3], [148,524,359,229,-0.36], [534,532,221,153,-0.27],
-  [688,536,202,155,0.28],
+  [688,536,202,155,0.28], [127,-41,350,176,0.22], [476,-50,470,186,-0.25],
+  [795,-55,402,185,0.14], [166,631,424,180,0.27], [507,658,338,181,-0.2],
+  [826,619,346,218,-0.35],
 ];
 
 function streets(ctx, [x, y, width, height, angle], seed) {
@@ -116,11 +119,12 @@ function streets(ctx, [x, y, width, height, angle], seed) {
 export function makeBasemap() {
   const canvas = document.createElement("canvas");
   canvas.width = 1880;
-  canvas.height = 1120;
+  canvas.height = (demoView[1] + 2 * basePadding) * 2;
   const ctx = canvas.getContext("2d");
   ctx.scale(2, 2);
   ctx.fillStyle = "#e8ecec";
-  ctx.fillRect(0, 0, ...demoView);
+  ctx.fillRect(0, 0, demoView[0], demoView[1] + 2 * basePadding);
+  ctx.translate(0, basePadding);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   neighborhoods.forEach((area, index) => streets(ctx, area, 193 + index));
