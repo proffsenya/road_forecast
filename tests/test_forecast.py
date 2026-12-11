@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import unittest
+from dataclasses import replace
 from datetime import date, timedelta
 from http import HTTPStatus
 from pathlib import Path
@@ -40,7 +41,7 @@ class ForecastTests(unittest.TestCase):
         cls.key = cls.release["id"]
         cls.segment = cls.snapshots[-1].segments[0]
         cls.day = date.fromisoformat(cls.release["target_dates"][0])
-        cls.issue = at_hour(cls.day - timedelta(days=1), 6)
+        cls.issue = cls.snapshots[-1].released_at
 
     def request(self, path, *, data=None, method="GET", headers=None, payload=b"", **handler_options):
         connection = BufferedConnection(path, method, headers or {}, payload)
@@ -52,7 +53,13 @@ class ForecastTests(unittest.TestCase):
         return status, head.decode(), body
 
     def test_release_contract_and_determinism(self):
-        self.assertEqual(len(self.data.list_releases()), 3)
+        releases = self.data.list_releases()
+        self.assertEqual([item["issued_at"] for item in releases], [
+            "2026-12-07T00:00:00+03:00", "2026-12-06T00:00:00+03:00", "2026-12-05T00:00:00+03:00",
+        ])
+        self.assertEqual(self.release["target_dates"], [f"2026-12-{day:02d}" for day in range(7, 14)])
+        self.assertEqual(self.release["weather_available_at"], "2026-12-06T02:00:00+03:00")
+        self.assertEqual(self.release["history_through"], "2026-12-04")
         records = self.forecast.features("m2")["features"]
         self.assertEqual(len(records), 16 * 7)
         self.assertEqual(len({feature["id"] for feature in records}), len(records))
@@ -62,12 +69,24 @@ class ForecastTests(unittest.TestCase):
             self.assertEqual(props["release_id"], self.key)
             self.assertEqual(props["issued_at"], self.release["issued_at"])
             self.assertIn(props["horizon"], range(1, 8))
+            self.assertEqual(props["date"], self.release["target_dates"][props["horizon"] - 1])
             if props["expected_crashes"] is None:
                 self.assertIsNotNone(props["reason"])
             else:
                 self.assertGreaterEqual(props["expected_crashes"], 0)
         records_again = ForecastData((self.snapshots[-1],)).get(self.key).features("m2")["features"]
         self.assertEqual(records_again, records)
+
+    def test_historical_issue_times_match_the_forecast_schedule(self):
+        snapshot = self.snapshots[-1]
+        target = date(2026, 12, 7)
+        self.assertEqual(snapshot.issue_for_target(target, 1), at_hour(target))
+        self.assertEqual(snapshot.issue_for_target(target, 7), at_hour(date(2026, 12, 1)))
+
+        morning = replace(snapshot, released_at=at_hour(target, 6))
+        self.assertEqual(morning.target_dates[0], date(2026, 12, 8))
+        self.assertEqual(morning.issue_for_target(target, 1), at_hour(date(2026, 12, 6), 6))
+        self.assertEqual(morning.issue_for_target(target, 7), at_hour(date(2026, 11, 30), 6))
 
     def test_map_and_export_use_same_records(self):
         stem = f"release={self.key.replace('+', '%2B')}&model=m1&date={self.day}"
@@ -81,7 +100,7 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual(json.loads(payload)["features"], records)
         status, header, payload = self.request(f"/api/export?{stem}&format=csv")
         self.assertEqual(status, HTTPStatus.OK)
-        self.assertIn('filename="forecast-2026-12-07-m1-day-2026-12-08.csv"', header)
+        self.assertIn('filename="forecast-2026-12-07-m1-day-2026-12-07.csv"', header)
         entries = list(csv.DictReader(io.StringIO(payload.decode("utf-8-sig"))))
         self.assertEqual([row["segment_id"] for row in entries], [item["properties"]["segment_id"] for item in records])
         status, header, payload = self.request("/api/export?model=m1&format=csv")
@@ -151,7 +170,13 @@ class ForecastTests(unittest.TestCase):
             self.assertEqual(status, HTTPStatus.CREATED)
             release = json.loads(body)["release"]
             self.assertEqual(release["mode"], "example")
-            self.assertEqual(len(data.get(release["id"]).features("m2")["features"]), 14)
+            self.assertNotIn(release["id"], {item["id"] for item in self.data.list_releases()})
+            self.assertEqual(release["issued_at"], "2026-12-08T00:00:00+03:00")
+            self.assertEqual(release["target_dates"][0], "2026-12-08")
+            self.assertEqual(release["target_dates"][-1], "2026-12-14")
+            features = data.get(release["id"]).features("m2")["features"]
+            self.assertEqual(len(features), 14)
+            self.assertTrue(all(item["properties"]["weather_hours"] == 24 for item in features))
             self.assertEqual(list(imports.glob("*.json"))[0].read_bytes(), payload)
             self.assertEqual(self.request("/api/releases", data=data, **options)[0], HTTPStatus.CONFLICT)
 
@@ -232,6 +257,7 @@ class ForecastTests(unittest.TestCase):
 
     def test_custom_snapshot_serializes_numeric_zero_and_missing_length(self):
         day = self.day - timedelta(days=4)
+        issue_day = self.day - timedelta(days=1)
         segment = {
             "id": "A", "name": "Участок", "road_class": "local", "length_km": 1.2,
             "weather_cell": "1", "coordinates": [[37.5, 55.7], [37.51, 55.71]],
@@ -244,7 +270,8 @@ class ForecastTests(unittest.TestCase):
 
         case = {
             "dataset": "test", "place": "Тест", "network_version": "v1", "revision": 1,
-            "released_at": self.issue.isoformat(), "history_from": day.isoformat(), "history_through": day.isoformat(),
+            "released_at": at_hour(issue_day, 6).isoformat(),
+            "history_from": day.isoformat(), "history_through": day.isoformat(),
             "segments": [segment, {**segment, "id": "B", "length_km": None}],
             "events": [],
             "coverage": [{
@@ -253,7 +280,7 @@ class ForecastTests(unittest.TestCase):
             }],
             "history_weather": weather(day),
             "weather_runs": [{
-                "id": "run", "available_at": self.issue.isoformat(), "hours": weather(self.day),
+                "id": "run", "available_at": at_hour(issue_day, 2).isoformat(), "hours": weather(self.day),
             }],
         }
         with TemporaryDirectory() as folder:

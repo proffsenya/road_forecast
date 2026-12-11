@@ -2,14 +2,17 @@
 
 from datetime import timedelta
 
-from .demo import NETWORK_VERSION, RELEASE_DAY, demo_event_point, demo_segments, forecast_day
+from .demo import HISTORY_PUBLICATION_LAG, NETWORK_VERSION, RELEASE_DAY, demo_event_point, demo_segments, forecast_day
 from .domain import at_hour
 from .preparation import days_between
 
 
 def snapshot_example():
-    first = RELEASE_DAY - timedelta(days=11)
-    last = RELEASE_DAY - timedelta(days=2)
+    issued_at = at_hour(RELEASE_DAY + timedelta(days=1))
+    issue_day = issued_at.date()
+    first = issue_day - timedelta(days=11)
+    last = (issued_at - HISTORY_PUBLICATION_LAG).date()
+    weather_day = issue_day - timedelta(days=1)
     segments = demo_segments()[:2]
     cells = sorted({segment.weather_cell for segment in segments})
 
@@ -27,12 +30,12 @@ def snapshot_example():
         ]
 
     return {
-        "dataset": "snapshot-example-2",
+        "dataset": "snapshot-example-3",
         "network_version": NETWORK_VERSION,
         "place": "Москва",
         "synthetic": True,
         "revision": 1,
-        "released_at": at_hour(RELEASE_DAY, 9).isoformat(),
+        "released_at": issued_at.isoformat(),
         "history_from": first.isoformat(),
         "history_through": last.isoformat(),
         "segments": [
@@ -48,7 +51,7 @@ def snapshot_example():
             {
                 "id": f"EXAMPLE-{index + 1}",
                 "occurred_at": at_hour(first + timedelta(days=index * 3), 18).isoformat(),
-                "available_at": at_hour(first + timedelta(days=index * 3 + 2), 4).isoformat(),
+                "available_at": (at_hour(first + timedelta(days=index * 3)) + HISTORY_PUBLICATION_LAG).isoformat(),
                 "coordinates": demo_event_point(segment),
                 "injuries": True,
             }
@@ -58,17 +61,17 @@ def snapshot_example():
             {
                 "segment_id": segment.id,
                 "date": day.isoformat(),
-                "available_at": at_hour(day + timedelta(days=2), 4).isoformat(),
+                "available_at": (at_hour(day) + HISTORY_PUBLICATION_LAG).isoformat(),
             }
             for day in days_between(first, last) for segment in segments
         ],
         "history_weather": weather_rows(days_between(first, last), lambda day: 1),
         "weather_runs": [{
             "id": "WX-EXAMPLE",
-            "available_at": at_hour(RELEASE_DAY, 7).isoformat(),
+            "available_at": at_hour(weather_day, 2).isoformat(),
             "hours": weather_rows(
-                days_between(RELEASE_DAY + timedelta(days=1), RELEASE_DAY + timedelta(days=7)),
-                lambda day: (day - RELEASE_DAY).days,
+                days_between(issue_day, issue_day + timedelta(days=6)),
+                lambda day: (day - weather_day).days,
             ),
         }],
     }

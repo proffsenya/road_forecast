@@ -13,6 +13,7 @@ FIRST_DAY = date(2026, 5, 1)
 RELEASE_DAY = date(2026, 12, 7)
 CELLS = ("west", "center", "east")
 NETWORK_VERSION = "msk-osm-2026.12.06"
+HISTORY_PUBLICATION_LAG = timedelta(days=2, hours=4)
 
 
 def demo_segments():
@@ -70,13 +71,14 @@ def forecast_day(day, cell, lead):
 
 
 def weather_archive():
-    for issue in days_between(FIRST_DAY - timedelta(days=7), RELEASE_DAY):
+    last_run_day = RELEASE_DAY - timedelta(days=1)
+    for issue in days_between(FIRST_DAY - timedelta(days=7), last_run_day):
         rows = {}
         for lead in range(1, 8):
             day = issue + timedelta(days=lead)
             for cell in CELLS:
                 for hour, weather in enumerate(forecast_day(day, cell, lead)):
-                    if issue == RELEASE_DAY and (
+                    if issue == last_run_day and (
                         (cell == "east" and lead == 1 and hour >= 21)
                         or (cell == "east" and lead == 3 and hour >= 14)
                     ):
@@ -92,9 +94,10 @@ def history_inputs(segments):
     time_effect = {"day": 1, "evening": 1.35, "night": 0.54}
     locations = {segment.id: demo_event_point(segment) for segment in segments}
     events, coverage = [], {}
-    for day in days_between(FIRST_DAY, RELEASE_DAY - timedelta(days=2)):
+    last_day = (at_hour(RELEASE_DAY) - HISTORY_PUBLICATION_LAG).date()
+    for day in days_between(FIRST_DAY, last_day):
         for segment in segments:
-            publication = at_hour(day + timedelta(days=2), 4)
+            publication = at_hour(day) + HISTORY_PUBLICATION_LAG
             coverage[segment.id, day] = publication
             for hour, weather in enumerate(atmospheric_day(day, segment.weather_cell)):
                 mean = rates[segment.road_class] * segment.length_km * weather_effect[weather.condition]
@@ -112,8 +115,8 @@ def demo_snapshots():
     events, coverage = history_inputs(segments)
     archive = tuple(weather_archive())
     for day in days_between(RELEASE_DAY - timedelta(days=2), RELEASE_DAY):
-        cutoff = day - timedelta(days=2)
-        issued_at = at_hour(day, 6)
+        issued_at = at_hour(day)
+        cutoff = (issued_at - HISTORY_PUBLICATION_LAG).date()
         training_weather = {
             (cell, stamp): item for run in archive if run.available_at <= issued_at
             for (cell, stamp), item in run.hours.items()
@@ -121,7 +124,7 @@ def demo_snapshots():
         }
         history = prepare_history(segments, events, coverage, training_weather, cutoff, issued_at)
         yield Snapshot(
-            "moscow-demo-2", NETWORK_VERSION, issued_at, 1, FIRST_DAY, cutoff, history,
+            "moscow-demo-3", NETWORK_VERSION, issued_at, 1, FIRST_DAY, cutoff, history,
             segments, tuple(run for run in archive if run.available_at <= issued_at),
             "demo", "Москва",
         )
