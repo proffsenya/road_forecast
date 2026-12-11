@@ -99,14 +99,13 @@ def make_release(snapshot, fitted):
     return release, records
 
 
-def training_rows(history, training_end, lead, run_at):
+def training_rows(snapshot, training_end, first_issue, lead, run_at):
     """Reuse each horizon's historical forecasts as they were available at issuance."""
-    first_issue = at_hour(training_end + timedelta(days=2), 6)
-    for row in history:
+    for row in snapshot.history:
         target = row.timestamp.date()
         if target > training_end or row.available_at > first_issue:
             continue
-        issue = at_hour(target - timedelta(days=lead), 6)
+        issue = snapshot.issue_for_target(target, lead)
         run = run_at(issue)
         if run is None or issue - run.available_at > MAX_WEATHER_AGE:
             continue
@@ -116,15 +115,16 @@ def training_rows(history, training_end, lead, run_at):
 
 
 def evaluate(snapshot):
-    """Hold out 21 target dates and embargo seven days plus the registration lag."""
+    """Compare models on 21 target dates under the snapshot's release schedule."""
     last_target = snapshot.history_through
     first_target = last_target - timedelta(days=20)
     training_end = first_target - timedelta(days=9)
+    first_issue = snapshot.issue_for_target(first_target, 7)
     run_at = cache(lambda cutoff: select_run(snapshot.weather_runs, cutoff))
     actual = full_days(row for row in snapshot.history if first_target <= row.timestamp.date() <= last_target)
     horizons = []
     for lead in (1, 7):
-        training = list(training_rows(snapshot.history, training_end, lead, run_at))
+        training = list(training_rows(snapshot, training_end, first_issue, lead, run_at))
         fitted = train(training) if training else None
         observed, full_observed = [], []
         predicted = {model: [] for model in MODEL_NAMES}
@@ -132,7 +132,7 @@ def evaluate(snapshot):
         excluded, unknown_hours = 0, 0
         for (_, day), rows in actual.items():
             segment = rows[0].segment
-            cutoff = at_hour(day - timedelta(days=lead), 6)
+            cutoff = snapshot.issue_for_target(day, lead)
             run = run_at(cutoff)
             _, _, conditions, coverage, _, _ = day_weather(run, segment, day, cutoff)
             if fitted is None or not conditions:

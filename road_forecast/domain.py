@@ -100,8 +100,17 @@ class Snapshot:
         return f"{self.released_at:%Y%m%dT%H%M%z}-r{self.revision}"
 
     @property
+    def first_target_date(self):
+        issue_day = self.released_at.date()
+        if self.released_at == at_hour(issue_day):
+            return issue_day
+        return issue_day + timedelta(days=1)
+
+    @property
     def target_dates(self):
-        return [
-            self.released_at.date() + timedelta(days=lead)
-            for lead in range(1, 8)
-        ]
+        first = self.first_target_date
+        return [first + timedelta(days=offset) for offset in range(7)]
+
+    def issue_for_target(self, target: date, horizon: int) -> datetime:
+        reference_target = self.first_target_date + timedelta(days=horizon - 1)
+        return self.released_at + (target - reference_target)
